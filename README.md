@@ -466,5 +466,4 @@ where it stabilizes from the second run on):
   line instead of between the two fragments.
 
 ## License
-
-MIT OR Apache-2.0, matching the rest of this repository.
+BSD2 + Patent Grant
