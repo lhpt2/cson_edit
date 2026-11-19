@@ -22,7 +22,8 @@ pub fn write_document(doc: &Document<'_>) -> String {
         // removing the last entry does, which is where Value::remove
         // migrates its comments to, and dropping it here lost them.
         if let Value::Object { entries, trailing } = &doc.root.value {
-            write_object_entries(&mut out, entries, "", 0, style);
+            // No braces, so the entries sit at the left margin.
+            write_entries(&mut out, entries, 0, style);
             tail.push_str(trailing);
         }
     } else {
@@ -121,7 +122,12 @@ fn write_object(out: &mut String, entries: &[Entry<'_>], trailing: &str, depth: 
 }
 
 fn write_object_entries(out: &mut String, entries: &[Entry<'_>], trailing: &str, depth: usize, style: &Style) {
-    let inner = depth + 1;
+    write_entries(out, entries, depth + 1, style);
+    write_break(out, trailing, depth, style);
+}
+
+/// Writes an object's entries, each on its own line indented to `inner`.
+fn write_entries(out: &mut String, entries: &[Entry<'_>], inner: usize, style: &Style) {
     for (i, entry) in entries.iter().enumerate() {
         write_break(out, &entry.key.prefix, inner, style);
         write_key(out, &entry.key, style);
@@ -133,7 +139,6 @@ fn write_object_entries(out: &mut String, entries: &[Entry<'_>], trailing: &str,
             out.push(',');
         }
     }
-    write_break(out, trailing, depth, style);
 }
 
 fn write_array(out: &mut String, items: &[Node<'_>], trailing: &str, depth: usize, style: &Style) {

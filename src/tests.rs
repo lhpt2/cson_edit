@@ -597,3 +597,12 @@ fn removing_the_last_entry_of_a_bare_root_keeps_its_comment() {
     // still a fixpoint
     assert_eq!(parse(&text).unwrap().to_cson_string(), text);
 }
+
+#[test]
+fn bare_root_entries_start_at_the_left_margin() {
+    // Regression: a bare root's entries were written one level deep, as
+    // if inside braces that aren't there.
+    let doc = parse("a: 1\nb: {c: 2}\n").unwrap();
+    assert_eq!(doc.to_cson_string(), "a: 1\nb: {\n  c: 2\n}\n");
+    assert_invariants("a: 1\nb: {c: 2}\n");
+}
