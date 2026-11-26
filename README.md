@@ -239,6 +239,13 @@ keeps duplicate keys as separate entries rather than merging them (see
 the right thing to do on your behalf. Use them for a genuinely new
 entry; use `get_mut` + `Node::set_value` on an existing one instead.
 
+The outer braces are a document-level choice rather than a `Style` one:
+`Document::bare_root` reports whether the source omitted them, and
+`set_bare_root` chooses what gets written — needed for a document built
+by `from_serialize`, which always starts out braced. It returns `Err`
+for a non-object root, since CSON has no brace-less array at the top
+level.
+
 ```rust,ignore
 let root = doc.root_mut().value_mut();
 root.insert("version", Node::new(Value::from_serialize(&1)?))?;

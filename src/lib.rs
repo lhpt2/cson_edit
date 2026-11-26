@@ -610,6 +610,42 @@ impl<'a> Document<'a> {
         self.bare_root
     }
 
+    /// Choose whether to write this document with or without its outer
+    /// `{` `}`.
+    ///
+    /// [`parse`] sets this from the source, so a document read from a
+    /// brace-less file writes back brace-less without being told. This
+    /// setter is for the other direction: a document built by
+    /// [`Document::from_serialize`] is always braced, and config files
+    /// are conventionally written without the outer pair.
+    ///
+    /// ```
+    /// # fn main() -> Result<(), cson_edit::ParseError> {
+    /// #[derive(serde::Serialize)]
+    /// struct Config { name: &'static str, port: u16 }
+    ///
+    /// let mut doc = cson_edit::Document::from_serialize(&Config { name: "svc", port: 8080 })?;
+    /// assert!(doc.to_cson_string().starts_with('{'));
+    ///
+    /// doc.set_bare_root(true).unwrap();
+    /// assert_eq!(doc.to_cson_string(), "name: \"svc\",\nport: 8080\n");
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Returns `Err` when asked to drop the braces around anything but
+    /// an object, since CSON has no brace-less array at the top level
+    /// (`JSON-text = object / array / ws object-items`) -- writing one
+    /// would produce a file that cannot be parsed back. Setting `false`
+    /// always succeeds.
+    pub fn set_bare_root(&mut self, bare_root: bool) -> Result<(), &'static str> {
+        if bare_root && !matches!(self.root.value, Value::Object { .. }) {
+            return Err("only an object can be written without its outer braces");
+        }
+        self.bare_root = bare_root;
+        Ok(())
+    }
+
     /// The layout choices [`Document::to_cson_string`] renders with.
     /// Detected first-match from the source by [`parse`], or
     /// [`Style::default`] for a document built via

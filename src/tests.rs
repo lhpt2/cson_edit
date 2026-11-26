@@ -606,3 +606,46 @@ fn bare_root_entries_start_at_the_left_margin() {
     assert_eq!(doc.to_cson_string(), "a: 1\nb: {\n  c: 2\n}\n");
     assert_invariants("a: 1\nb: {c: 2}\n");
 }
+
+#[test]
+fn set_bare_root_drops_and_restores_the_outer_braces() {
+    let mut doc = parse("{\n  a: 1\n  b: 2\n}\n").unwrap();
+    assert!(!doc.bare_root());
+
+    doc.set_bare_root(true).unwrap();
+    let bare = doc.to_cson_string();
+    // No commas: this source omitted them, so Style latched commas = false.
+    // (from_serialize starts from Style::default(), which writes them.)
+    assert_eq!(bare, "a: 1\nb: 2\n");
+    // and the result is a document that parses back as a bare root
+    assert!(parse(&bare).unwrap().bare_root());
+
+    doc.set_bare_root(false).unwrap();
+    assert!(doc.to_cson_string().starts_with('{'));
+}
+
+#[test]
+fn set_bare_root_refuses_a_non_object_root() {
+    // Writing a brace-less array would emit a file that cannot be parsed
+    // back -- CSON allows a bare root only for objects.
+    let mut doc = parse("[1, 2]").unwrap();
+    assert!(doc.set_bare_root(true).is_err());
+    assert!(!doc.bare_root(), "the flag must stay untouched on error");
+    assert_eq!(doc.to_cson_string(), "[\n  1,\n  2\n]\n");
+
+    let mut scalar = parse("{\"a\": 1}").unwrap();
+    scalar.root_mut().set_value(Value::from_serialize(&7i64).unwrap());
+    assert!(scalar.set_bare_root(true).is_err());
+}
+
+#[test]
+fn set_bare_root_keeps_comments_and_stays_a_fixpoint() {
+    let mut doc = parse("{\n  # about a\n  a: 1\n  b: 2  # inline\n}\n").unwrap();
+    doc.set_bare_root(true).unwrap();
+
+    let a = doc.to_cson_string();
+    assert!(a.contains("# about a"));
+    assert!(a.contains("# inline"));
+    assert_eq!(parse(&a).unwrap().to_cson_string(), a, "invariant 1: fixpoint");
+    assert_eq!(all_comments(&parse(&a).unwrap()), all_comments(&doc));
+}

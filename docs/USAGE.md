@@ -423,6 +423,33 @@ defaults are exactly that: defaults, not a detection guess.
 
 Full runnable version: `examples/04_custom_style.rs`.
 
+### The outer braces
+
+Whether a document is written as `{ ... }` or brace-less is *not* part
+of `Style` — it lives on the document, as `Document::bare_root`, because
+it describes this one document rather than a layout choice applied
+throughout. `parse` sets it from the source, so a brace-less file writes
+back brace-less on its own. You set it yourself when you *built* the
+document instead of parsing one, since `Document::from_serialize` always
+produces a braced root:
+
+```rust
+#[derive(serde::Serialize)]
+struct Config { name: &'static str, port: u16 }
+
+let mut doc = cson_edit::Document::from_serialize(&Config { name: "svc", port: 8080 })?;
+assert!(doc.to_cson_string().starts_with('{'));
+
+doc.set_bare_root(true)?;
+assert_eq!(doc.to_cson_string(), "name: \"svc\",\nport: 8080\n");
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+`set_bare_root(true)` returns `Err` for anything but an object root:
+CSON's top level is `object / array / ws object-items`, so a brace-less
+*array* is not valid, and writing one would produce a file that cannot
+be read back.
+
 ## Error handling
 
 Every fallible function in this crate returns
