@@ -24,7 +24,7 @@
 //! the main thread edits that file a few times, including one write of
 //! deliberately broken CSON to show the last-good config being kept.
 
-use cson_edit::{parse, Document, Value};
+use cson_edit::{parse, Document};
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -75,7 +75,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let text = config.lock().unwrap().to_cson_string();
     assert!(text.contains("9090"));
     assert!(text.contains("# ops override")); // comments survive the reload
-    println!("port is now {}\n", port_of(&config));
+    println!("port is now {:?}\n", port_of(&config));
 
     println!("--- edit 2: save a half-written file (broken CSON) ---");
     fs::write(&path, "name: \"grid-controller\"\nserver: {\n  host:")?;
@@ -84,8 +84,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         other => panic!("expected a parse rejection, got {other:?}"),
     }
     // The app kept running on the last good config rather than losing it.
-    assert_eq!(port_of(&config), "9090");
-    println!("port is still {}\n", port_of(&config));
+    assert_eq!(port_of(&config), Some(9090));
+    println!("port is still {:?}\n", port_of(&config));
 
     println!("--- edit 3: fix it up again ---");
     fs::write(
@@ -93,7 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "# Device configuration\nname: \"grid-controller\"\n\nserver: {\n  host: \"localhost\"\n  port: 7000  # back to the default\n}\n",
     )?;
     expect(&reloads, "edit 3");
-    assert_eq!(port_of(&config), "7000");
+    assert_eq!(port_of(&config), Some(7000));
     println!("{}", config.lock().unwrap().to_cson_string());
 
     fs::remove_file(&path)?;
@@ -164,13 +164,16 @@ fn concerns(event: &notify::Result<Event>, path: &Path) -> bool {
     }
 }
 
-fn port_of(config: &Arc<Mutex<Document<'static>>>) -> String {
+fn port_of(config: &Arc<Mutex<Document<'static>>>) -> Option<u16> {
     let doc = config.lock().unwrap();
-    let port = doc.root().value().get("server").and_then(|s| s.value().get("port"));
-    match port.map(|n| n.value()) {
-        Some(Value::Number(n)) => n.as_str().to_string(),
-        _ => String::new(),
-    }
+    doc.root()
+        .value()
+        .get("server")?
+        .value()
+        .get("port")?
+        .value()
+        .as_u64()
+        .map(|p| p as u16)
 }
 
 fn expect(reloads: &Receiver<Reload>, what: &str) -> Reload {

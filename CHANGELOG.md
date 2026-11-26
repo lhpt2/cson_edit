@@ -53,13 +53,27 @@ Notation](https://github.com/lifthrasiir/cson), a strict superset of JSON
 - **Conventional serde-format API**: `from_str`/`to_string`,
   `from_slice`/`to_vec`, and, behind the default `std` feature,
   `from_reader`/`to_writer`. These discard comments by design.
+- **Scalar accessors**: `Value::as_str`/`as_bool`/`as_i64`/`as_u64`/
+  `as_f64`/`as_array`/`as_object`/`is_null` and `Number::as_i64`/
+  `as_u64`/`as_f64`, so reading a value does not require matching the
+  variant by hand.
 - **`no_std` support** via `default-features = false` plus the `alloc`
   feature. `serde` is the only dependency.
+- Nesting is bounded at 128 levels, so deeply nested input is refused
+  with an error instead of overflowing the stack.
 - Eight runnable examples, a task-oriented guide in `docs/USAGE.md`, and
   a design document in `docs/ARCHITECTURE.md`.
 
 ### Notes
 
+- Integers are compared exactly rather than through `f64`, so
+  `merge_from` does not miss a change to a value beyond a 53-bit
+  mantissa.
+- The fallible editing methods (`Value::insert`/`push`,
+  `Node::set_prefix`, `Document::set_bare_root`) return `ParseError`
+  like everything else in the crate, so they compose with `?`.
+  `ParseError`'s fields are private, with `message`/`line`/`column`
+  accessors.
 - Minimum supported Rust version is 1.71, verified against that
   toolchain. Developing the crate needs a newer one: the test suite pulls
   in `notify` as a dev-dependency for the hot-reload example, and that

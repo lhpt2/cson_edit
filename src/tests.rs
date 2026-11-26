@@ -684,9 +684,52 @@ fn nesting_beyond_the_depth_limit_is_an_error_not_a_stack_overflow() {
     for depth in [129usize, 10_000] {
         let deep = alloc::format!("{}{}", "[".repeat(depth), "]".repeat(depth));
         let err = parse(&deep).expect_err("must be refused");
-        assert!(err.message.contains("nesting too deep"), "got {err}");
+        assert!(err.message().contains("nesting too deep"), "got {err}");
 
         let deep_obj = alloc::format!("{}1{}", "{a:".repeat(depth), "}".repeat(depth));
         assert!(parse(&deep_obj).is_err(), "objects are bounded too");
     }
+}
+
+#[test]
+fn scalar_accessors_read_values_without_matching_variants() {
+    let doc = parse("s: \"txt\"\nb: true\ni: -42\nu: 18446744073709551615\nf: 1.50\nn: null\na: [1]\no: {k: 1}\n").unwrap();
+    let root = doc.root().value();
+    let v = |k: &str| root.get(k).unwrap().value();
+
+    assert_eq!(v("s").as_str(), Some("txt"));
+    assert_eq!(v("b").as_bool(), Some(true));
+    assert_eq!(v("i").as_i64(), Some(-42));
+    assert_eq!(v("u").as_u64(), Some(u64::MAX)); // beyond i64, kept exactly
+    assert_eq!(v("f").as_f64(), Some(1.5));
+    assert!(v("n").is_null());
+    assert_eq!(v("a").as_array().map(|a| a.len()), Some(1));
+    assert_eq!(v("o").as_object().map(|o| o.len()), Some(1));
+
+    // wrong variant -> None, never a panic
+    assert_eq!(v("s").as_i64(), None);
+    assert_eq!(v("i").as_str(), None);
+    assert_eq!(v("i").as_u64(), None); // negative does not fit u64
+    assert_eq!(v("f").as_i64(), None); // fractional does not fit i64
+    assert_eq!(v("o").as_array(), None);
+    assert!(!v("s").is_null());
+
+    // and they chain, which is the point
+    assert_eq!(root.get("o").unwrap().value().get("k").unwrap().value().as_i64(), Some(1));
+}
+
+#[test]
+fn edit_errors_carry_no_position_and_say_so() {
+    let mut doc = parse("a: 1").unwrap();
+    let err = doc.root_mut().value_mut().push(Node::new(Value::Null)).unwrap_err();
+    assert_eq!(err.line(), 0, "an edit error has no place in a file");
+    assert_eq!(err.column(), 0);
+    assert!(err.message().contains("array"));
+    // Display omits the meaningless "at line 0 column 0"
+    assert_eq!(alloc::format!("{err}"), err.message());
+
+    // a syntax error still carries its position
+    let syntax = parse("{\"a\" 1}").unwrap_err();
+    assert!(syntax.line() > 0 && syntax.column() > 0);
+    assert!(alloc::format!("{syntax}").contains("line"));
 }

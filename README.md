@@ -1,25 +1,66 @@
 # cson_edit
 
-A CSON (Cursive Script Object Notation) parser and editor that preserves
-comments and formatting across a parse/edit/write cycle — analogous to
-[`toml_edit`](https://docs.rs/toml_edit) for TOML.
+[![crates.io](https://img.shields.io/crates/v/cson_edit.svg)](https://crates.io/crates/cson_edit)
+[![docs.rs](https://img.shields.io/docsrs/cson_edit)](https://docs.rs/cson_edit)
+[![license](https://img.shields.io/crates/l/cson_edit.svg)](#license)
+
+A CSON parser and editor that **preserves comments and formatting**
+across a parse/edit/write cycle — what [`toml_edit`](https://docs.rs/toml_edit)
+is for TOML. Change a value in a configuration file programmatically and
+hand it back to the human who wrote it, commentary intact:
+
+```rust
+use cson_edit::{parse, Value};
+
+let mut doc = parse("\
+# The service's public name.
+name: \"svc\"
+
+# Ops raised this; see the runbook.
+port: 8080
+")?;
+
+doc.root_mut().value_mut()
+    .get_mut("port").expect("port")
+    .set_value(Value::from_serialize(&9090u16)?);
+
+assert_eq!(doc.to_cson_string(), "\
+# The service's public name.
+name: \"svc\"
+
+# Ops raised this; see the runbook.
+port: 9090
+");
+# Ok::<(), cson_edit::ParseError>(())
+```
+
+Prefer to work in your own types? `doc.deserialize()` reads the document
+into a struct, and [`merge_from`](#typed-editing) writes the struct back
+into *that same document*, rewriting only the fields that actually
+changed.
 
 **Not to be confused with CoffeeScript Object Notation**, which shares
 both the abbreviation "CSON" and the `.cson` file extension but is an
-entirely unrelated format (CoffeeScript object literals). This crate
-implements [Kang Seonghoon's CSON](https://github.com/lifthrasiir/cson),
-a strict superset of JSON: comments, unquoted keys, `=` as well as `:`,
-single-quoted and `|`-verbatim strings, optional commas, and a
-brace-less top level.
+entirely unrelated format. This crate implements [Kang Seonghoon's
+CSON](https://github.com/lifthrasiir/cson), a strict superset of JSON:
+comments, unquoted keys, `=` as well as `:`, single-quoted and
+`|`-verbatim strings, optional commas, and a brace-less top level.
 
-This crate started life as an in-tree module of a CSON-flavored fork of
-`serde_json`, and was later extracted into a standalone crate. Its
-development history lives on the `cson_edit` branch of
-[lhpt2/json](https://github.com/lhpt2/json/tree/cson_edit); the crate
-itself is mirrored to [lhpt2/cson_edit](https://github.com/lhpt2/cson_edit).
-It has no dependency on that fork, or on any `serde_json` internals —
-the only dependency is `serde` itself, for the typed read/write layer
-described below.
+## Installation
+
+```sh
+cargo add cson_edit
+```
+
+`serde` is the only dependency. For `no_std`:
+
+```toml
+[dependencies]
+cson_edit = { version = "0.1", default-features = false, features = ["alloc"] }
+```
+
+The default `std` feature adds `from_reader`/`to_writer`; everything
+else works without it.
 
 ## File extensions
 
@@ -30,7 +71,7 @@ a filename. `parse` takes text, so you read whatever file you like and
 hand it the contents — there is deliberately no `Document::open(path)`,
 for the borrowing reasons spelled out in `docs/USAGE.md`.
 
-## Why a separate crate/parser at all
+## Why a separate parser
 
 `serde::Deserializer` is a pull-based interface: it hands a `Visitor` a
 bool, a string, "here's a map, ask for keys/values" — there is no
@@ -43,23 +84,28 @@ dedicated place to keep trivia. That's what this crate is.
 
 ## Status
 
-Implemented: **Schicht 1** (lexer → comment-reattachment pass → parser →
-style-detection → writer); on top of it, **Schicht 2**
-(`impl serde::Deserializer for &Node`, in `de.rs`) and **Schicht 3**
-(`impl serde::Serializer with Ok = Node`, in `ser.rs`); and on top of
-*those*, **`Document::merge_from`** (in `merge.rs`) — diffing a freshly
-`Serialize`d tree against an existing, comment-carrying one, so a typed
-edit only touches the fields that actually changed and every other node
-(and its comments) is left alone. That's a genuinely separate step from
-"having both a Deserializer and a Serializer" — see "What Schicht 2/3 do
-and don't give you" in `docs/ARCHITECTURE.md` for exactly why, since
-it's a common misconception that the two together already add up to it.
+Complete and tested for the whole CSON grammar, with both editing paths
+working:
 
-So both editing paths work: hand-editing the tree (`Value::get_mut`/
-`insert`/`remove`, see "Editing" below) and the typed one
-(`deserialize` → mutate your struct → `merge_from`).
+- **Parse, edit, write** — comment-preserving tree, first-match style
+  detection, and a writer that renders uniformly from that style.
+- **serde integration** — read a parsed document into your own types
+  (`Document::deserialize`) and build a fresh tree from them
+  (`Document::from_serialize`).
+- **Typed editing** — `Document::merge_from` diffs a freshly serialized
+  tree against the document and rewrites only what changed, so comments
+  and untouched formatting stay put. This is a genuinely separate step
+  from having both a `Deserializer` and a `Serializer`; `docs/ARCHITECTURE.md`
+  explains why, since it is a common misconception that the two add up
+  to it.
 
-## Quick start
+Nesting is bounded at 128 levels, so untrusted input cannot overflow the
+stack. The crate grew out of a CSON-flavored `serde_json` fork;
+`src/de.rs` and `src/ser.rs` are derived from it and say so, but there
+is no dependency on it.
+
+
+## Typed read and write
 
 If you just want to read/write typed values and don't need to keep
 comments around, use the conventional top-level functions (matching
@@ -90,8 +136,10 @@ discard it, so `T` must be fully owned (`DeserializeOwned`) -- there's no
 intermediate value that can hand out zero-copy `&str` borrows once the
 function returns.
 
-When you *do* want the comments to survive an edit, work with `Document`
-directly instead:
+## Typed editing
+
+When you *do* want the comments to survive, work with `Document`
+directly. Read it into your own type, change that, and merge it back:
 
 ```rust
 use cson_edit::{parse, Document};
@@ -103,18 +151,23 @@ struct Config {
     port: u16,
 }
 
-// Read-only structural access, comments intact:
-let doc = parse("name = \"svc\"  # prod\nport = 8080\n")?;
+// Structural access, comments intact:
+let mut doc = parse("name = \"svc\"  # prod\nport = 8080\n")?;
 println!("{}", doc);
 
-// Typed read (Schicht 2) -- the Document you read from still has its
-// comments; the struct itself, like any plain Rust struct, does not:
+// The document keeps its comments; the struct, like any plain Rust
+// struct, has nowhere to put them:
 let cfg: Config = doc.deserialize()?;
 
-// Typed write (Schicht 3) -- builds a *fresh* tree, no comments, default
-// Style, since there's no source layout to take one from:
+// Write the struct back into the *same* document: only fields that
+// actually changed are rewritten, so comments and the formatting of
+// everything else stay exactly as they were.
+doc.merge_from(&cfg)?;
+assert!(doc.to_cson_string().contains("# prod"));
+
+// By contrast, from_serialize builds a *fresh* tree -- no comments, and
+// a default Style, since there is no source layout to take one from.
 let fresh = Document::from_serialize(&cfg)?;
-println!("{}", fresh.to_cson_string());
 # Ok::<(), cson_edit::ParseError>(())
 ```
 
@@ -184,7 +237,7 @@ uniformly by the writer, never stored per node.
 ## Editing: `get`/`insert`/`remove`
 
 Changing an existing value is `get_mut` + `Node::set_value` (see
-"Schicht 2 and 3" in `docs/ARCHITECTURE.md` for why it's not
+"Schicht 2 and 3" (the serde layers) in `docs/ARCHITECTURE.md` for why it's not
 `Node::value_mut()` alone that
 matters, but *only* replacing `value` and never the whole `Node`).
 Adding or deleting an entry is `Value::insert`/`push` and
@@ -243,6 +296,18 @@ runnable version, including the array side.
   what the serde layers do and don't give you.
 - `CHANGELOG.md` — what changed per release.
 - API documentation: <https://docs.rs/cson_edit>.
+
+## Contributing
+
+Issues and pull requests are welcome. `cargo test` and
+`cargo clippy --all-targets` should pass in both feature configurations
+(`--no-default-features --features alloc` for the second); note that the
+test suite needs a newer Rust than the crate's own 1.71, because the
+hot-reload example pulls in `notify`.
+
+Unless you state otherwise, any contribution you intentionally submit
+for inclusion in this crate shall be dual licensed as below, without
+any additional terms or conditions.
 
 ## License
 

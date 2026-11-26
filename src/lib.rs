@@ -258,6 +258,31 @@ impl<'a> Number<'a> {
         }
     }
 
+    /// The value as an `i64`, or `None` if the literal does not fit --
+    /// because it is fractional, or out of range.
+    ///
+    /// The literal is parsed on each call rather than stored decoded:
+    /// [`Number`] keeps the source text so nothing is lost on a round
+    /// trip (see the type's documentation), so this is where the actual
+    /// number comes from.
+    pub fn as_i64(&self) -> Option<i64> {
+        self.raw.parse().ok()
+    }
+
+    /// The value as a `u64`, or `None` if the literal does not fit --
+    /// because it is negative, fractional, or out of range.
+    pub fn as_u64(&self) -> Option<u64> {
+        self.raw.parse().ok()
+    }
+
+    /// The value as an `f64`, or `None` if the literal does not parse.
+    ///
+    /// Lossy beyond 53 bits of mantissa, like any `f64`: prefer
+    /// [`as_i64`](Self::as_i64)/[`as_u64`](Self::as_u64) for integers.
+    pub fn as_f64(&self) -> Option<f64> {
+        self.raw.parse().ok()
+    }
+
     /// Takes ownership of the raw literal, detaching it from the source
     /// text it may have been borrowing. See [`Document::into_owned`].
     pub fn into_owned(self) -> Number<'static> {
@@ -265,25 +290,58 @@ impl<'a> Number<'a> {
     }
 }
 
-/// Error produced while parsing or (de)serializing a CSON document.
+/// Error produced while parsing, editing, or (de)serializing a CSON
+/// document.
 ///
-/// Used both for genuine syntax errors (in which case `line`/`column`
-/// point at the offending byte, 1-indexed) and for `serde`
-/// (de)serialization errors raised via `serde::de::Error::custom`/
-/// `serde::ser::Error::custom` (in which case `line`/`column` are `0`,
-/// since those don't correspond to a specific position in a document).
+/// One type for all three, because the alternative -- a second error
+/// type for edits, plus conversions between them -- buys little when
+/// most of these are caller mistakes that get propagated rather than
+/// matched on. [`Document::merge_from`], [`parse`] and
+/// [`Value::insert`] can therefore all appear in the same `?` chain.
+///
+/// [`line`](Self::line) and [`column`](Self::column) are 1-indexed and
+/// point at the offending byte for a syntax error. They are `0` where
+/// there is no position to point at: `serde` errors raised through
+/// `serde::de::Error::custom`/`serde::ser::Error::custom`, and errors
+/// from the editing methods, which are about the shape of a value
+/// rather than a place in a file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParseError {
-    /// Human-readable description of what went wrong.
-    pub message: String,
-    /// 1-indexed source line, or `0` if not applicable (see above).
-    pub line: usize,
-    /// 1-indexed source column, or `0` if not applicable (see above).
-    pub column: usize,
+    pub(crate) message: String,
+    pub(crate) line: usize,
+    pub(crate) column: usize,
+}
+
+impl ParseError {
+    /// Human-readable description of what went wrong, without the
+    /// position that [`Display`](fmt::Display) appends.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// 1-indexed source line, or `0` where there is no position -- see
+    /// the type's documentation.
+    pub fn line(&self) -> usize {
+        self.line
+    }
+
+    /// 1-indexed source column, or `0` where there is no position --
+    /// see the type's documentation.
+    pub fn column(&self) -> usize {
+        self.column
+    }
+
+    /// An error with no position, for the editing methods.
+    fn edit(message: &str) -> Self {
+        ParseError { message: message.to_string(), line: 0, column: 0 }
+    }
 }
 
 impl fmt::Display for ParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.line == 0 && self.column == 0 {
+            return f.write_str(&self.message);
+        }
         write!(f, "{} at line {} column {}", self.message, self.line, self.column)
     }
 }
@@ -346,10 +404,10 @@ impl<'a> Node<'a> {
     ///
     /// Returns an error if `text` contains anything other than whitespace
     /// and `#`-comments, since that would silently produce invalid CSON.
-    pub fn set_prefix<S: Into<Cow<'a, str>>>(&mut self, text: S) -> Result<(), &'static str> {
+    pub fn set_prefix<S: Into<Cow<'a, str>>>(&mut self, text: S) -> ParseResult<()> {
         let text = text.into();
         if !trivia::is_valid_prefix(&text) {
-            return Err("prefix may only contain whitespace and '#' comments");
+            return Err(ParseError::edit("a prefix may only contain whitespace and '#' comments"));
         }
         self.prefix = text;
         Ok(())
@@ -422,6 +480,76 @@ fn concat_prefix<'a>(a: Cow<'a, str>, b: Cow<'a, str>) -> Cow<'a, str> {
 }
 
 impl<'a> Value<'a> {
+    /// The string content, if this is a [`Value::Str`].
+    ///
+    /// These `as_*` accessors are the short way to read a scalar:
+    /// `node.value().as_i64()` instead of matching the variant, pulling
+    /// out the [`Number`] and asking it. Each returns `None` for a
+    /// different variant rather than panicking, so they chain with `?`
+    /// and `and_then`.
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Value::Str(s) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+
+    /// The boolean, if this is a [`Value::Bool`].
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            Value::Bool(b) => Some(*b),
+            _ => None,
+        }
+    }
+
+    /// The value as an `i64`, if this is a [`Value::Number`] whose
+    /// literal fits one -- see [`Number::as_i64`].
+    pub fn as_i64(&self) -> Option<i64> {
+        match self {
+            Value::Number(n) => n.as_i64(),
+            _ => None,
+        }
+    }
+
+    /// The value as a `u64`, if this is a [`Value::Number`] whose
+    /// literal fits one -- see [`Number::as_u64`].
+    pub fn as_u64(&self) -> Option<u64> {
+        match self {
+            Value::Number(n) => n.as_u64(),
+            _ => None,
+        }
+    }
+
+    /// The value as an `f64`, if this is a [`Value::Number`] -- see
+    /// [`Number::as_f64`].
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Value::Number(n) => n.as_f64(),
+            _ => None,
+        }
+    }
+
+    /// The elements, if this is a [`Value::Array`].
+    pub fn as_array(&self) -> Option<&[Node<'a>]> {
+        match self {
+            Value::Array { items, .. } => Some(items),
+            _ => None,
+        }
+    }
+
+    /// The entries, if this is a [`Value::Object`].
+    pub fn as_object(&self) -> Option<&[Entry<'a>]> {
+        match self {
+            Value::Object { entries, .. } => Some(entries),
+            _ => None,
+        }
+    }
+
+    /// Whether this is [`Value::Null`].
+    pub fn is_null(&self) -> bool {
+        matches!(self, Value::Null)
+    }
+
     /// Looks up `key` among this object's entries, returning its value
     /// node. `None` if `self` isn't [`Value::Object`], or has no entry
     /// with that key. Entries are searched in source order, so a
@@ -455,7 +583,7 @@ impl<'a> Value<'a> {
     ///
     /// Returns `Err` if `self` isn't [`Value::Object`] -- this never
     /// silently changes `self`'s variant.
-    pub fn insert<K>(&mut self, key: K, value: Node<'a>) -> Result<(), &'static str>
+    pub fn insert<K>(&mut self, key: K, value: Node<'a>) -> ParseResult<()>
     where
         K: Into<Cow<'a, str>>,
     {
@@ -464,7 +592,7 @@ impl<'a> Value<'a> {
                 entries.push(Entry { key: Node::new(Value::Str(CsonStr::new(key))), value });
                 Ok(())
             }
-            _ => Err("Value::insert called on a value that is not an object"),
+            _ => Err(ParseError::edit("Value::insert needs an object")),
         }
     }
 
@@ -524,13 +652,13 @@ impl<'a> Value<'a> {
     ///
     /// Returns `Err` if `self` isn't [`Value::Array`] -- this never
     /// silently changes `self`'s variant.
-    pub fn push(&mut self, value: Node<'a>) -> Result<(), &'static str> {
+    pub fn push(&mut self, value: Node<'a>) -> ParseResult<()> {
         match self {
             Value::Array { items, .. } => {
                 items.push(value);
                 Ok(())
             }
-            _ => Err("Value::push called on a value that is not an array"),
+            _ => Err(ParseError::edit("Value::push needs an array")),
         }
     }
 
@@ -656,9 +784,9 @@ impl<'a> Document<'a> {
     /// (`JSON-text = object / array / ws object-items`) -- writing one
     /// would produce a file that cannot be parsed back. Setting `false`
     /// always succeeds.
-    pub fn set_bare_root(&mut self, bare_root: bool) -> Result<(), &'static str> {
+    pub fn set_bare_root(&mut self, bare_root: bool) -> ParseResult<()> {
         if bare_root && !matches!(self.root.value, Value::Object { .. }) {
-            return Err("only an object can be written without its outer braces");
+            return Err(ParseError::edit("only an object can be written without its outer braces"));
         }
         self.bare_root = bare_root;
         Ok(())
