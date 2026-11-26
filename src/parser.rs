@@ -23,7 +23,23 @@ struct Parser<'a> {
     had_newline: Vec<bool>,
     pos: usize,
     style: Style,
+    /// Container nesting currently open. Guards the recursive descent
+    /// below against a stack overflow on adversarial input -- see
+    /// MAX_DEPTH.
+    depth: usize,
 }
+
+/// How deeply containers may nest before parsing is refused.
+///
+/// The descent here is recursive, so without a bound a deeply nested
+/// input aborts the process with a stack overflow instead of returning
+/// an error -- not something a caller can catch, and a denial of service
+/// for anyone parsing input they did not write. The limit also protects
+/// everything that later walks the tree recursively (the writer,
+/// `into_owned`, `merge_from`), since a document that got through the
+/// parser cannot exceed it. 128 matches serde_json's default and is far
+/// beyond what configuration files do in practice.
+const MAX_DEPTH: usize = 128;
 
 pub fn parse_document(input: &str) -> ParseResult<Document<'_>> {
     let input = input.strip_prefix('\u{FEFF}').unwrap_or(input);
@@ -49,6 +65,7 @@ pub fn parse_document(input: &str) -> ParseResult<Document<'_>> {
         had_newline: info.had_newline,
         pos: 0,
         style: Style::default(),
+        depth: 0,
     };
 
     if n == 0 {
@@ -112,6 +129,18 @@ impl<'a> Parser<'a> {
             .map(|s| s.start)
             .unwrap_or(self.input.len());
         lexer::error_at(self.input, pos, alloc::string::ToString::to_string(message))
+    }
+
+    /// Opens one nesting level, refusing to go deeper than MAX_DEPTH.
+    /// The matching `self.depth -= 1` sits on each body's success path
+    /// only: an error aborts the whole parse, so the count need not be
+    /// unwound.
+    fn enter_container(&mut self) -> ParseResult<()> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(self.error_here("nesting too deep"));
+        }
+        Ok(())
     }
 
     fn eof_error(&self, message: &str) -> ParseError {
@@ -247,6 +276,7 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_object_body(&mut self) -> ParseResult<(Vec<Entry<'a>>, Cow<'a, str>)> {
+        tri!(self.enter_container());
         let mut entries = Vec::new();
         let mut trailing_comma_seen;
         loop {
@@ -287,10 +317,12 @@ impl<'a> Parser<'a> {
         }
         let trailing = self.take_prefix(self.pos);
         self.pos += 1;
+        self.depth -= 1;
         Ok((entries, trailing))
     }
 
     fn parse_array_body(&mut self) -> ParseResult<(Vec<Node<'a>>, Cow<'a, str>)> {
+        tri!(self.enter_container());
         let mut items = Vec::new();
         let mut trailing_comma_seen;
         loop {
@@ -329,6 +361,7 @@ impl<'a> Parser<'a> {
         }
         let trailing = self.take_prefix(self.pos);
         self.pos += 1;
+        self.depth -= 1;
         Ok((items, trailing))
     }
 

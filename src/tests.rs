@@ -649,3 +649,44 @@ fn set_bare_root_keeps_comments_and_stays_a_fixpoint() {
     assert_eq!(parse(&a).unwrap().to_cson_string(), a, "invariant 1: fixpoint");
     assert_eq!(all_comments(&parse(&a).unwrap()), all_comments(&doc));
 }
+
+#[test]
+fn numeric_eq_compares_integers_exactly_not_through_f64() {
+    // Every f64 has a 53-bit mantissa, so these two differ by one but are
+    // the same f64. merge_from asks numeric_eq whether a value changed,
+    // so comparing through f64 silently dropped edits to big integers --
+    // in the one crate whose Number keeps raw text to avoid exactly that.
+    let a = Number { raw: "9007199254740993".into() };
+    let b = Number { raw: "9007199254740992".into() };
+    assert_eq!(a.raw.parse::<f64>().unwrap(), b.raw.parse::<f64>().unwrap());
+    assert!(!a.numeric_eq(&b));
+
+    assert!(Number { raw: "-9007199254740993".into() }
+        .numeric_eq(&Number { raw: "-9007199254740993".into() }));
+    // u64 beyond i64 still compares exactly (i128 covers both ranges)
+    assert!(!Number { raw: "18446744073709551615".into() }
+        .numeric_eq(&Number { raw: "18446744073709551614".into() }));
+
+    // and the formatting-insensitive cases still hold
+    assert!(Number { raw: "1.50".into() }.numeric_eq(&Number { raw: "1.5".into() }));
+    assert!(Number { raw: "1e3".into() }.numeric_eq(&Number { raw: "1000".into() }));
+    assert!(Number { raw: "-0".into() }.numeric_eq(&Number { raw: "0".into() }));
+}
+
+#[test]
+fn nesting_beyond_the_depth_limit_is_an_error_not_a_stack_overflow() {
+    // Unbounded recursive descent aborted the process on deep input --
+    // uncatchable, and a denial of service for anyone parsing input they
+    // did not write.
+    let ok = alloc::format!("{}{}", "[".repeat(128), "]".repeat(128));
+    assert!(parse(&ok).is_ok(), "128 levels must still parse");
+
+    for depth in [129usize, 10_000] {
+        let deep = alloc::format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+        let err = parse(&deep).expect_err("must be refused");
+        assert!(err.message.contains("nesting too deep"), "got {err}");
+
+        let deep_obj = alloc::format!("{}1{}", "{a:".repeat(depth), "}".repeat(depth));
+        assert!(parse(&deep_obj).is_err(), "objects are bounded too");
+    }
+}

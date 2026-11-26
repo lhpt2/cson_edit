@@ -229,11 +229,29 @@ impl<'a> Number<'a> {
     }
 
     /// Numeric equality, ignoring the raw literal's formatting (`1.50` ==
-    /// `1.5`).
+    /// `1.5`, `1e3` == `1000`).
+    ///
+    /// Integers are compared exactly, as integers -- never by way of
+    /// `f64`. That matters because this is what [`Document::merge_from`]
+    /// uses to decide whether a value changed, and every `f64` has a
+    /// 53-bit mantissa: `9007199254740993` and `9007199254740992` are
+    /// indistinguishable once converted, so comparing that way would
+    /// report a genuinely changed integer as unchanged and silently
+    /// drop the edit. Keeping the literal as text (see [`Number`]) is
+    /// pointless if the comparison throws the precision away again.
     pub fn numeric_eq(&self, other: &Number<'_>) -> bool {
         if self.raw == other.raw {
             return true;
         }
+        // Both integral: exact, full-width comparison. i128 covers all of
+        // i64 and u64, which is the range a CSON document can carry
+        // through serde.
+        if let (Ok(a), Ok(b)) = (self.raw.parse::<i128>(), other.raw.parse::<i128>()) {
+            return a == b;
+        }
+        // Otherwise at least one side has a fraction or an exponent, where
+        // f64 is the right comparison: `1.50` == `1.5`, and `1e3` == `1000`
+        // across the integral/fractional boundary.
         match (self.raw.parse::<f64>(), other.raw.parse::<f64>()) {
             (Ok(a), Ok(b)) => a == b,
             _ => false,
