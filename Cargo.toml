@@ -3,7 +3,12 @@ name = "cson_edit"
 version = "0.1.0"
 edition = "2021"
 description = "A CSON parser and editor that preserves comments and formatting, analogous to toml_edit."
+# MIT OR Apache-2.0 matches serde_json, which de.rs and ser.rs are derived
+# from; both texts ship with the crate. See those files' "Provenance".
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/lhpt2/cson_edit"
+documentation = "https://docs.rs/cson_edit"
+readme = "README.md"
 categories = ["encoding", "parser-implementations", "no-std"]
 keywords = ["cson", "json", "serde", "parser"]
 rust-version = "1.71"
