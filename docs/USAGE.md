@@ -30,6 +30,12 @@ The default `std` feature adds `from_reader`/`to_writer` (`io::Read`/
 `Write`). With `default-features = false`, the crate is `#![no_std]` +
 `alloc` and drops those two functions; everything else is unaffected.
 
+The only dependency is `serde`, and the crate builds on Rust 1.71 (its
+declared `rust-version`) in both feature configurations. Note that
+*developing* it needs a newer toolchain than using it does: the test
+suite pulls in `notify` as a dev-dependency for the hot-reload example,
+and that chain now requires 1.75.
+
 ## "I just want to read/write a typed struct, no comments"
 
 Use the five/seven top-level functions — they match the naming you
