@@ -6,6 +6,14 @@
 //! source layout of its own (every `prefix` is empty) -- that's expected:
 //! this is the "typed value -> tree" half of the round trip.
 //!
+//! # Provenance
+//!
+//! This file is **derived from `serde_json`, and modified**: it builds
+//! this crate's own `Node`/`Value` types, numbers are kept as raw text
+//! rather than a dedicated number representation, and the error type
+//! differs. `serde_json` is distributed under MIT OR Apache-2.0 -- the
+//! same terms as this crate; see `LICENSE-MIT` and `LICENSE-APACHE`.
+//!
 //! Combining that fresh tree with an *existing* one's trivia is
 //! `Document::merge_from`'s job, in `merge.rs` -- a separate step, not
 //! something having both a `Deserializer` and a `Serializer` adds up to

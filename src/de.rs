@@ -13,6 +13,15 @@
 //! bodies, same helper-struct shapes) -- this crate started as part of a
 //! CSON-flavored `serde_json` fork -- adapted to this crate's
 //! `Value`/`Node`/`Entry` types instead of `serde_json::Value`/`Map`.
+//!
+//! # Provenance
+//!
+//! This file is **derived from `serde_json`, and modified**: it
+//! deserializes from this crate's own types, the error type differs, and
+//! the CSON-specific handling (raw number literals kept as text, trivia
+//! living in `Node`) has no counterpart upstream. `serde_json` is
+//! distributed under MIT OR Apache-2.0 -- the same terms as this crate;
+//! see `LICENSE-MIT` and `LICENSE-APACHE`.
 
 use super::{Entry, Node, Number, ParseError, Value};
 use alloc::borrow::Cow;
