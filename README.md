@@ -64,12 +64,14 @@ else works without it.
 
 ## File extensions
 
-Both `.cson` and `.csn` are accepted, and **`.csn` is recommended** —
-precisely because `.cson` is ambiguous with the CoffeeScript format
-above. Nothing in this crate enforces either: the library never looks at
-a filename. `parse` takes text, so you read whatever file you like and
-hand it the contents — there is deliberately no `Document::open(path)`,
-for the borrowing reasons spelled out in `docs/USAGE.md`.
+The specification says nothing about file names, so there is no official
+extension. `.cson` is what the format is usually given; `.csn` is what
+*this project* suggests instead, purely to sidestep the CoffeeScript
+ambiguity above and not because the format asks for it. Either way
+nothing here enforces anything: the library never looks at a filename.
+`parse` takes text, so you read whatever file you like and hand it the
+contents — there is deliberately no `Document::open(path)`, for the
+borrowing reasons spelled out in `docs/USAGE.md`.
 
 ## Why a separate parser
 
