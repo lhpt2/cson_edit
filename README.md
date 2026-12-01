@@ -45,7 +45,8 @@ for the file on disk, not a different data model. The specification is
 public domain, and a pinned copy of the exact text this crate implements
 is checked in at [`docs/spec/`](docs/spec/) — the author reserves the
 right to change it without notice, so the target is recorded rather than
-assumed.
+assumed. [`docs/spec/as-implemented.md`](docs/spec/as-implemented.md)
+lists the handful of places this crate's grammar differs from it.
 
 **Standard file extension here: `.csn`.** The specification names no
 extension at all; `.cson` is what the format is usually given, but this

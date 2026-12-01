@@ -2,6 +2,9 @@
 
 `cson.md` here is a byte-for-byte copy of the CSON specification by
 Kang Seonghoon (lifthrasiir), the document this crate implements.
+`as-implemented.md` beside it records, as a changeset, the few places
+where this crate's grammar differs — so the specification itself can
+stay unmodified and verifiable.
 
 | | |
 |---|---|
@@ -33,36 +36,13 @@ it here carries no conditions.
 
 ## Where the implementation deviates
 
-Two places. Note the difference between them: the specification flags
-the second itself, and says nothing at all about the first.
-
-- **`verbatim-string` is unreachable in the grammar, and the
-  specification does not mention it.** The production is defined, but
-  nothing references it: `value` is `false / null / true / object /
-  array / number / string`, and `string` covers only the quoted forms.
-  Read literally, a verbatim string could never appear anywhere — which
-  contradicts the prose introducing them and every example that uses
-  one. This is our reading, not a documented caveat.
-
-  Which production to attach it to is a real choice, because the prose
-  calls it "an alternative string syntax". Attaching it to `string`
-  would also have legalised verbatim *keys*, since `name = string /
-  bare-string` — and no example in the specification uses one there.
-  This crate therefore treats `verbatim-string` as an additional
-  alternative of `value` only, and rejects `|foo = 1`.
-
-- **Consecutive verbatim fragments in an array are ambiguous**, and here
-  the specification says so and decides:
-
-  > Please note that this grammar itself is ambiguous about the sequence
-  > of nonterminals `verbatim-fragment`, `newline`, `ws` and
-  > `verbatim-fragment` in the array context (i.e. `array-items`), which
-  > can be interpreted as a single `verbatim-string` or a
-  > `verbatim-string` followed by `value-separator` and another
-  > `verbatim-string`. The parser should use the former interpretation
-  > in this case.
-
-  This crate follows that: one merged string. A comma or a blank line
-  between the fragments gives you two values.
+[`as-implemented.md`](as-implemented.md) spells this out as a changeset
+against `cson.md`, in the same `+`/`-` notation the specification uses
+against RFC 4627. In short: one grammar addition (`verbatim-string`
+becomes reachable from `value`), one constraint deliberately relaxed
+(duplicate keys are preserved instead of refused), two points the
+specification is silent on (a leading BOM is skipped, nesting is bounded
+at 128), and one ambiguity that is *not* a deviation because the
+specification resolves it itself.
 
 See `docs/ARCHITECTURE.md` for how the parser is built around this.
