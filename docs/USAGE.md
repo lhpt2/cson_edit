@@ -240,10 +240,10 @@ relocation is visible: `examples/06_object_editing_api.rs`.
 
 ## "I want to read and write an actual CSON file on disk"
 
-Any extension works. The specification names none; `.cson` is the usual
-one, and `.csn` is this project's suggestion for dodging the
-CoffeeScript ambiguity. Nothing here checks either way: the library
-never sees a filename.
+`.csn` is this project's standard extension; the specification names
+none, and `.cson` -- the usual choice elsewhere -- collides with
+CoffeeScript Object Notation. Any extension works regardless: nothing
+here checks, because the library never sees a filename.
 
 There's no `Document::open(path)` — a `Document<'a>` borrows from the
 `&str` it was parsed from wherever it can, so *you* read the file into

@@ -7,7 +7,55 @@
 A CSON parser and editor that **preserves comments and formatting**
 across a parse/edit/write cycle — what [`toml_edit`](https://docs.rs/toml_edit)
 is for TOML. Change a value in a configuration file programmatically and
-hand it back to the human who wrote it, commentary intact:
+hand it back to the human who wrote it, commentary intact.
+
+## What CSON is
+
+[CSON](https://github.com/lifthrasiir/cson) — Cursive Script Object
+Notation, by Kang Seonghoon — is a strict superset of JSON meant to be
+written by hand. Every JSON document is already valid CSON; on top of
+that it allows comments, unquoted keys, `=` in place of `:`, optional
+commas, verbatim strings that need no escaping, and a top level without
+the outer braces:
+
+```text
+# Comments, and a top level that needs no braces.
+name = "grid-controller"     # ':' or '=', whichever reads better
+
+server: {
+  host: "localhost"
+  port: 8080                 # no commas needed at line ends
+}
+
+channels: ["left", "right",] # ...but allowed, trailing ones too
+
+motd = |Welcome. No escaping in here:
+       |"quotes", backslashes \, and # hashes.
+```
+
+Anything CSON accepts translates to canonical JSON, so it is a format
+for the file on disk, not a different data model. The specification is
+public domain.
+
+**Standard file extension here: `.csn`.** The specification names no
+extension at all; `.cson` is what the format is usually given, but this
+project standardises on `.csn` for the reason in the next section.
+Nothing in the library enforces it — `parse` takes text and never sees a
+filename.
+
+## The name
+
+CSON is not **CoffeeScript Object Notation**, which shares both the
+abbreviation and the `.cson` extension while being an unrelated format
+(CoffeeScript object literals). The collision is known upstream and
+permanent — the specification's FAQ says *"I apologize for careless
+naming […] No, I don't intend to rename CSON."* In the Rust ecosystem it
+barely bites: the [`cson`](https://crates.io/crates/cson) crate is the
+spec author's own reference implementation of *this* CSON, and
+`cson_edit` stands next to it the way `toml_edit` stands next to `toml`.
+Preferring `.csn` keeps the files unambiguous too.
+
+## Example
 
 ```rust
 use cson_edit::{parse, Value};
@@ -39,13 +87,6 @@ into a struct, and [`merge_from`](#typed-editing) writes the struct back
 into *that same document*, rewriting only the fields that actually
 changed.
 
-**Not to be confused with CoffeeScript Object Notation**, which shares
-both the abbreviation "CSON" and the `.cson` file extension but is an
-entirely unrelated format. This crate implements [Kang Seonghoon's
-CSON](https://github.com/lifthrasiir/cson), a strict superset of JSON:
-comments, unquoted keys, `=` as well as `:`, single-quoted and
-`|`-verbatim strings, optional commas, and a brace-less top level.
-
 ## Installation
 
 ```sh
@@ -61,17 +102,6 @@ cson_edit = { version = "0.1", default-features = false, features = ["alloc"] }
 
 The default `std` feature adds `from_reader`/`to_writer`; everything
 else works without it.
-
-## File extensions
-
-The specification says nothing about file names, so there is no official
-extension. `.cson` is what the format is usually given; `.csn` is what
-*this project* suggests instead, purely to sidestep the CoffeeScript
-ambiguity above and not because the format asks for it. Either way
-nothing here enforces anything: the library never looks at a filename.
-`parse` takes text, so you read whatever file you like and hand it the
-contents — there is deliberately no `Document::open(path)`, for the
-borrowing reasons spelled out in `docs/USAGE.md`.
 
 ## Why a separate parser
 
@@ -173,7 +203,7 @@ let fresh = Document::from_serialize(&cfg)?;
 # Ok::<(), cson_edit::ParseError>(())
 ```
 
-## Examples
+## Runnable examples
 
 `examples/` has eight runnable, commented programs, each `cargo run
 --example NAME` away, and `docs/USAGE.md` walks through them in the
