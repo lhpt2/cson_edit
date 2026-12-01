@@ -793,6 +793,101 @@ impl<'a> Document<'a> {
         Ok(())
     }
 
+    /// Every object key that appears more than once, as a path from the
+    /// root (`"server.port"`, `"hosts[2].name"`), in document order.
+    /// Empty for a conforming document.
+    ///
+    /// CSON inherits JSON's unique-key requirement -- the
+    /// specification says so explicitly -- but [`parse`] accepts
+    /// duplicates anyway and keeps them both, which is a deliberate
+    /// deviation (`docs/spec/as-implemented.md` records it). The reason
+    /// is that refusing them would make a file with a duplicated key
+    /// impossible to *open*, and so impossible to fix with this crate,
+    /// while merging them would silently delete one of the author's
+    /// lines along with its comment. Reporting is left to the caller
+    /// instead, which is what this method is for:
+    ///
+    /// ```
+    /// # fn main() -> Result<(), cson_edit::ParseError> {
+    /// let doc = cson_edit::parse("a: 1\nb: 2\na: 3\n")?;
+    /// assert_eq!(doc.duplicate_keys(), ["a"]);
+    ///
+    /// let clean = cson_edit::parse("a: 1\nb: 2\n")?;
+    /// assert!(clean.duplicate_keys().is_empty());
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Note that the typed paths enforce the requirement already:
+    /// deserializing into a struct fails with `duplicate field`, since
+    /// that is what `serde`'s derived implementations do. Deserializing
+    /// into a map does not -- a later entry simply overwrites an
+    /// earlier one -- so check this first when a map is the target.
+    pub fn duplicate_keys(&self) -> Vec<String> {
+        fn walk(node: &Node<'_>, path: &str, out: &mut Vec<String>) {
+            match &node.value {
+                Value::Object { entries, .. } => {
+                    let mut seen: Vec<&str> = Vec::with_capacity(entries.len());
+                    let mut reported: Vec<&str> = Vec::new();
+                    for entry in entries {
+                        let Some(key) = entry.key_str() else { continue };
+                        if seen.contains(&key) && !reported.contains(&key) {
+                            out.push(if path.is_empty() {
+                                key.to_string()
+                            } else {
+                                alloc::format!("{path}.{key}")
+                            });
+                            reported.push(key);
+                        }
+                        seen.push(key);
+                    }
+                    for entry in entries {
+                        let Some(key) = entry.key_str() else { continue };
+                        let child =
+                            if path.is_empty() { key.to_string() } else { alloc::format!("{path}.{key}") };
+                        walk(entry.value(), &child, out);
+                    }
+                }
+                Value::Array { items, .. } => {
+                    for (i, item) in items.iter().enumerate() {
+                        walk(item, &alloc::format!("{path}[{i}]"), out);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.root, "", &mut out);
+        out
+    }
+
+    /// Checks the document against the one constraint [`parse`]
+    /// deliberately does not enforce: that object keys are unique.
+    ///
+    /// `Ok(())` for a conforming document; otherwise an error naming
+    /// the first duplicated key and how many there are in total. Use
+    /// [`duplicate_keys`](Self::duplicate_keys) to list them all.
+    ///
+    /// ```
+    /// # fn main() -> Result<(), cson_edit::ParseError> {
+    /// let doc = cson_edit::parse("server: { host: \"a\", host: \"b\" }")?;
+    /// assert!(doc.validate().is_err());
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn validate(&self) -> ParseResult<()> {
+        let dups = self.duplicate_keys();
+        match dups.len() {
+            0 => Ok(()),
+            1 => Err(ParseError::edit(&alloc::format!("duplicate key `{}`", dups[0]))),
+            n => Err(ParseError::edit(&alloc::format!(
+                "duplicate key `{}`, and {} more",
+                dups[0],
+                n - 1
+            ))),
+        }
+    }
+
     /// The layout choices [`Document::to_cson_string`] renders with.
     /// Detected first-match from the source by [`parse`], or
     /// [`Style::default`] for a document built via

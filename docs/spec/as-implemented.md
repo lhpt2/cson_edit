@@ -56,8 +56,20 @@ saying so. Keeping both entries leaves the choice to the caller — a
 validator can report the duplication, which it could not do if the
 parser had already resolved it.
 
-The consequence to know: lookups resolve the **first** match.
-`Value::get`, `get_mut` and `remove` all act on it, and
+The requirement is still enforced, just not by the parser:
+
+- `Document::validate()` fails for a document with duplicates, and
+  `Document::duplicate_keys()` lists them by path (`server.host`,
+  `hosts[1].n`). Call either if your program needs the constraint to
+  hold.
+- Deserializing into a **struct** rejects duplicates already, because
+  that is what `serde`'s derived implementations do: `doc.deserialize()`
+  and `from_str` both fail with `duplicate field`.
+- Deserializing into a **map** does **not**: a later entry overwrites an
+  earlier one silently. Validate first when a map is the target.
+
+The consequence to know for the tree API: lookups resolve the **first**
+match. `Value::get`, `get_mut` and `remove` all act on it, and
 `Document::merge_from` merges into it and leaves later duplicates
 untouched. Writing such a document back out reproduces both entries.
 

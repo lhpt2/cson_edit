@@ -733,3 +733,38 @@ fn edit_errors_carry_no_position_and_say_so() {
     assert!(syntax.line() > 0 && syntax.column() > 0);
     assert!(alloc::format!("{syntax}").contains("line"));
 }
+
+#[test]
+fn duplicate_keys_are_reported_with_their_paths() {
+    // parse() keeps duplicates (see docs/spec/as-implemented.md); this is
+    // the reporting half of that bargain, which was missing.
+    let doc = parse(
+        "a: 1\nb: 2\na: 3\nserver: {\n  host: \"x\"\n  host: \"y\"\n}\nhosts: [{n: 1}, {n: 1, n: 2}]\n",
+    )
+    .unwrap();
+    assert_eq!(doc.duplicate_keys(), ["a", "server.host", "hosts[1].n"]);
+
+    let err = doc.validate().unwrap_err();
+    assert!(err.message().contains("duplicate key `a`"), "got {err}");
+    assert!(err.message().contains("2 more"), "got {err}");
+}
+
+#[test]
+fn a_conforming_document_validates() {
+    let doc = parse("a: 1\nserver: { host: \"x\" }\nlist: [1, 2, {k: 3}]\n").unwrap();
+    assert!(doc.duplicate_keys().is_empty());
+    assert!(doc.validate().is_ok());
+}
+
+#[test]
+fn a_key_repeated_three_times_is_reported_once() {
+    let doc = parse("a: 1\na: 2\na: 3\n").unwrap();
+    assert_eq!(doc.duplicate_keys(), ["a"]);
+    assert!(doc.validate().unwrap_err().message().contains("duplicate key `a`"));
+}
+
+#[test]
+fn the_same_key_in_sibling_objects_is_not_a_duplicate() {
+    let doc = parse("one: { k: 1 }\ntwo: { k: 2 }\n").unwrap();
+    assert!(doc.duplicate_keys().is_empty(), "got {:?}", doc.duplicate_keys());
+}

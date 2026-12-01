@@ -61,6 +61,10 @@ Notation](https://github.com/lifthrasiir/cson), a strict superset of JSON
   feature. `serde` is the only dependency.
 - Nesting is bounded at 128 levels, so deeply nested input is refused
   with an error instead of overflowing the stack.
+- **`Document::validate`** and **`Document::duplicate_keys`** report the
+  one constraint the parser deliberately does not enforce: CSON's
+  unique-key requirement. Parsing keeps duplicates so a file carrying
+  one stays openable and fixable; these report them, by path.
 - Eight runnable examples, a task-oriented guide in `docs/USAGE.md`, and
   a design document in `docs/ARCHITECTURE.md`.
 

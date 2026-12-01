@@ -457,6 +457,26 @@ CSON's top level is `object / array / ws object-items`, so a brace-less
 *array* is not valid, and writing one would produce a file that cannot
 be read back.
 
+## "I want to know whether the document is actually valid"
+
+`parse` enforces the grammar but deliberately allows one thing CSON
+forbids: duplicate object keys (`docs/spec/as-implemented.md` explains
+why — refusing them would make such a file impossible to open and fix).
+If your program needs the constraint, ask for it:
+
+```rust
+let doc = cson_edit::parse("a: 1\nb: 2\na: 3\n")?;
+
+assert_eq!(doc.duplicate_keys(), ["a"]);   // paths: "server.host", "hosts[1].n"
+assert!(doc.validate().is_err());          // the same thing as a Result
+# Ok::<(), cson_edit::ParseError>(())
+```
+
+Deserializing into a struct already rejects duplicates — `serde`'s
+derived code fails with `duplicate field`. Deserializing into a *map*
+does not: the later entry wins silently. So validate first whenever a
+map is the target.
+
 ## Error handling
 
 Every fallible function in this crate returns
