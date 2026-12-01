@@ -9,6 +9,9 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/lhpt2/cson_edit"
 documentation = "https://docs.rs/cson_edit"
 readme = "README.md"
+# The logos are README assets, referenced by absolute URL; no reason to
+# ship 56 KB of SVG to everyone who depends on the crate.
+exclude = ["docs/*.svg"]
 categories = ["encoding", "parser-implementations", "no-std"]
 keywords = ["cson", "json", "serde", "parser"]
 rust-version = "1.71"

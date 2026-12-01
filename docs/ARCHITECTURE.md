@@ -4,6 +4,10 @@ How the crate works inside, and why it is built the way it is. For using
 it, see `README.md` and the task-oriented `docs/USAGE.md`; this document
 is for changing it.
 
+The format being implemented is pinned in [`spec/`](spec/): the exact
+specification text, plus which commit it came from and the two places
+where the grammar forced a judgement call.
+
 
 ## Module layout
 

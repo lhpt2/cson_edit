@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lhpt2/cson_edit/main/docs/cson_dark.svg">
+    <img src="https://raw.githubusercontent.com/lhpt2/cson_edit/main/docs/cson_light.svg" alt="CSON — Cursive Script Object Notation" width="520">
+  </picture>
+</p>
+
 # cson_edit
 
 [![crates.io](https://img.shields.io/crates/v/cson_edit.svg)](https://crates.io/crates/cson_edit)
@@ -35,7 +42,10 @@ motd = |Welcome. No escaping in here:
 
 Anything CSON accepts translates to canonical JSON, so it is a format
 for the file on disk, not a different data model. The specification is
-public domain.
+public domain, and a pinned copy of the exact text this crate implements
+is checked in at [`docs/spec/`](docs/spec/) — the author reserves the
+right to change it without notice, so the target is recorded rather than
+assumed.
 
 **Standard file extension here: `.csn`.** The specification names no
 extension at all; `.cson` is what the format is usually given, but this
