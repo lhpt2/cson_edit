@@ -16,6 +16,15 @@ categories = ["encoding", "parser-implementations", "no-std"]
 keywords = ["cson", "json", "serde", "parser"]
 rust-version = "1.71"
 
+[package.metadata.docs.rs]
+# Show every feature-gated item, labelled with the feature it needs
+# (the `doc(cfg)` attributes in lib.rs; docs.rs builds with nightly).
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(docsrs)"] }
+
 [features]
 default = ["std"]
 std = ["serde/std"]

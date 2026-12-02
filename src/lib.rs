@@ -87,6 +87,7 @@
 
 #![no_std]
 #![deny(missing_docs)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 extern crate alloc;
 
@@ -1025,6 +1026,20 @@ impl<'a> Document<'a> {
     ///   The last entry with a given key is the one merged into; earlier
     ///   duplicates of that key are left untouched, matching
     ///   [`Value::get`]/[`Value::remove`]'s last-match convention.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use serde::Serialize;
+    ///
+    /// #[derive(Serialize)]
+    /// struct Config { port: u16 }
+    ///
+    /// let mut doc = cson_edit::parse("# where to listen\nport: 80\n")?;
+    /// doc.merge_from(&Config { port: 8080 })?;
+    /// assert_eq!(doc.to_cson_string(), "# where to listen\nport: 8080\n");
+    /// # Ok::<(), cson_edit::ParseError>(())
+    /// ```
     pub fn merge_from<T>(&mut self, value: &T) -> ParseResult<()>
     where
         T: ?Sized + Serialize,
@@ -1111,6 +1126,14 @@ impl<'a> fmt::Display for Document<'a> {
 
 impl<'a> Document<'a> {
     /// Serialize the document back to CSON text.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let doc = cson_edit::parse("# the answer\na: 42\n")?;
+    /// assert_eq!(doc.to_cson_string(), "# the answer\na: 42\n");
+    /// # Ok::<(), cson_edit::ParseError>(())
+    /// ```
     pub fn to_cson_string(&self) -> String {
         writer::write_document(self)
     }
@@ -1132,6 +1155,20 @@ impl<'a> Document<'a> {
 /// A thin wrapper around [`parse`] + [`Document::deserialize`] for when
 /// you don't need to keep the parsed [`Document`] (and its comments)
 /// around afterward.
+///
+/// # Examples
+///
+/// ```
+/// use serde::Deserialize;
+///
+/// #[derive(Deserialize)]
+/// struct Config { name: String, port: u16 }
+///
+/// let config: Config = cson_edit::from_str("name: \"demo\"\nport: 8080\n")?;
+/// assert_eq!(config.name, "demo");
+/// assert_eq!(config.port, 8080);
+/// # Ok::<(), cson_edit::ParseError>(())
+/// ```
 pub fn from_str<T>(s: &str) -> ParseResult<T>
 where
     T: DeserializeOwned,
@@ -1141,6 +1178,14 @@ where
 
 /// Deserialize an instance of `T` from CSON text read from a UTF-8 byte
 /// slice.
+///
+/// # Examples
+///
+/// ```
+/// let numbers: Vec<u8> = cson_edit::from_slice(b"[1, 2, 3]")?;
+/// assert_eq!(numbers, [1, 2, 3]);
+/// # Ok::<(), cson_edit::ParseError>(())
+/// ```
 pub fn from_slice<T>(v: &[u8]) -> ParseResult<T>
 where
     T: DeserializeOwned,
@@ -1158,6 +1203,19 @@ where
 /// [`Document::to_cson_string`]: default `Style`, no comments, since
 /// there's no source document to take either from. See
 /// [`Document::from_serialize`] for that trade-off in more detail.
+///
+/// # Examples
+///
+/// ```
+/// use serde::Serialize;
+///
+/// #[derive(Serialize)]
+/// struct Config { name: &'static str, port: u16 }
+///
+/// let text = cson_edit::to_string(&Config { name: "demo", port: 8080 })?;
+/// assert!(text.contains("demo") && text.contains("8080"));
+/// # Ok::<(), cson_edit::ParseError>(())
+/// ```
 pub fn to_string<T>(value: &T) -> ParseResult<String>
 where
     T: ?Sized + Serialize,
@@ -1166,6 +1224,14 @@ where
 }
 
 /// Serialize `value` as a CSON byte vector (UTF-8).
+///
+/// # Examples
+///
+/// ```
+/// let bytes = cson_edit::to_vec(&[1, 2, 3])?;
+/// assert_eq!(cson_edit::from_slice::<Vec<u8>>(&bytes)?, [1, 2, 3]);
+/// # Ok::<(), cson_edit::ParseError>(())
+/// ```
 pub fn to_vec<T>(value: &T) -> ParseResult<Vec<u8>>
 where
     T: ?Sized + Serialize,
@@ -1185,7 +1251,17 @@ fn io_error(e: std::io::Error) -> ParseError {
 /// complete document in one pass, not incrementally), so this offers no
 /// advantage over [`from_str`] beyond convenience with an existing
 /// reader; there is no streaming/multi-document support.
+///
+/// # Examples
+///
+/// ```
+/// let port: std::collections::BTreeMap<String, u16> =
+///     cson_edit::from_reader(&b"port: 8080"[..])?;
+/// assert_eq!(port["port"], 8080);
+/// # Ok::<(), cson_edit::ParseError>(())
+/// ```
 #[cfg(feature = "std")]
+#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub fn from_reader<R, T>(mut reader: R) -> ParseResult<T>
 where
     R: std::io::Read,
@@ -1199,7 +1275,17 @@ where
 }
 
 /// Serialize `value` as CSON text to an `io::Write` stream.
+///
+/// # Examples
+///
+/// ```
+/// let mut out = Vec::new();
+/// cson_edit::to_writer(&mut out, &[1, 2, 3])?;
+/// assert_eq!(cson_edit::from_slice::<Vec<u8>>(&out)?, [1, 2, 3]);
+/// # Ok::<(), cson_edit::ParseError>(())
+/// ```
 #[cfg(feature = "std")]
+#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub fn to_writer<W, T>(mut writer: W, value: &T) -> ParseResult<()>
 where
     W: std::io::Write,
