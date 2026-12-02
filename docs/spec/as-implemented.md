@@ -38,40 +38,36 @@ uses one in that position, so this crate rejects it:
 
 ## Constraints
 
-### Duplicate keys are preserved rather than refused
+### Duplicate keys: enforced, with a door
 
 The specification is explicit that they are not allowed:
 
 > Other constraints of JSON, like an unique key requirement, equally
 > apply to CSON.
 
-This crate parses `{a: 1, a: 2}` into an object with **two** entries
-instead of rejecting the document.
+`parse` applies it: a document with a repeated object key is refused,
+with the key named by path. So the default behaviour conforms, and this
+is **not** a deviation.
 
-This is deliberate, and it follows from what the crate is for. An editor
-that preserves comments must not quietly throw away half of a file it
-was handed: refusing the document would make it uneditable, and merging
-the keys would delete one of the user's lines and its comment without
-saying so. Keeping both entries leaves the choice to the caller — a
-validator can report the duplication, which it could not do if the
-parser had already resolved it.
+What is worth recording is the door next to it. `parse_lenient` waives
+the rule and returns the duplicates it found alongside the document.
+That exists because an editor that cannot *open* a broken file cannot
+help fix it either, and refusing to load is a poor answer when the
+caller's intent is repair. Waiving the rule silently would be the real
+problem, so the duplicates come back as a value rather than being left
+to be discovered.
 
-The requirement is still enforced, just not by the parser:
+`Value::insert` likewise appends without checking, since a tree being
+built up mid-edit is allowed to be temporarily invalid;
+`Document::validate` and `Document::duplicate_keys` are how you ask
+whether it still is.
 
-- `Document::validate()` fails for a document with duplicates, and
-  `Document::duplicate_keys()` lists them by path (`server.host`,
-  `hosts[1].n`). Call either if your program needs the constraint to
-  hold.
-- Deserializing into a **struct** rejects duplicates already, because
-  that is what `serde`'s derived implementations do: `doc.deserialize()`
-  and `from_str` both fail with `duplicate field`.
-- Deserializing into a **map** does **not**: a later entry overwrites an
-  earlier one silently. Validate first when a map is the target.
-
-The consequence to know for the tree API: lookups resolve the **first**
-match. `Value::get`, `get_mut` and `remove` all act on it, and
+For such a document, the things to know: lookups resolve the **first**
+match -- `Value::get`, `get_mut` and `remove` all act on it, and
 `Document::merge_from` merges into it and leaves later duplicates
-untouched. Writing such a document back out reproduces both entries.
+untouched -- and writing it back out reproduces both entries, comment
+included. Deserializing it into a struct fails with `duplicate field`;
+into a map, the later entry wins silently.
 
 ## Leniency and limits
 

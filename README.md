@@ -308,11 +308,12 @@ prefix(next)`) — no separator handling needed, since the writer emits
 that content has already been relocated: reinserting the returned node
 elsewhere can't end up duplicating the comment.
 
-`insert`/`push` always append, never overwrite an existing key — CSON
-keeps duplicate keys as separate entries rather than merging them (see
-`Value::Object`'s doc comment), so `insert` can't decide "overwrite" is
-the right thing to do on your behalf. Use them for a genuinely new
-entry; use `get_mut` + `Node::set_value` on an existing one instead.
+`insert`/`push` always append, never overwrite an existing key. The tree
+can hold a duplicate even though CSON cannot — `parse` refuses such a
+document, and `Document::validate`/`duplicate_keys` tell you whether an
+edited tree still conforms — so `insert` can't decide that "overwrite"
+is what you meant. Use it for a genuinely new entry, and `get_mut` +
+`Node::set_value` on an existing one.
 
 The outer braces are a document-level choice rather than a `Style` one:
 `Document::bare_root` reports whether the source omitted them, and

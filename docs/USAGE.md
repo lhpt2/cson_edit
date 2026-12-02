@@ -189,9 +189,10 @@ Two things to know before relying on it:
   which is indistinguishable from "the caller deleted this key". If
   your type skips fields the file is meant to keep, edit those keys by
   hand (previous section) rather than merging.
-* **Duplicate keys**: a serialized struct never has any, but a
-  hand-written document can. The first entry with a given key is the
-  one merged into; later duplicates are left alone.
+* **Duplicate keys**: a serialized struct never has any, and `parse`
+  refuses a document that does — but one opened with `parse_lenient`,
+  or built up through `Value::insert`, can. The first entry with a given
+  key is the one merged into; later duplicates are left alone.
 
 Full runnable version: `examples/07_merge_from_typed.rs`.
 
@@ -228,11 +229,12 @@ The node they return has its own prefix cleared for exactly this
 reason: if you keep it and reinsert it elsewhere, its old comment isn't
 duplicated (it already lives at the new spot).
 
-`insert`/`push` always append, even if the key already exists -- CSON
-keeps duplicate keys rather than silently merging them (see
-`Value::Object`'s doc comment) -- so they're for adding an entry that
-isn't there yet, not updating one (use `get_mut` + `Node::set_value`
-for that, as in the previous section).
+`insert`/`push` always append, even if the key already exists: the tree
+can hold a duplicate (CSON itself cannot, and `parse` refuses one), so
+`insert` cannot decide on your behalf whether you meant to overwrite.
+They are for adding an entry that isn't there yet; use `get_mut` +
+`Node::set_value` to update one, as in the previous section, and
+`doc.validate()` to check you did not leave a duplicate behind.
 
 Full runnable version, including the array side (`get_index`/`push`/
 `remove_index`) and printing the before/after text so the comment
@@ -459,23 +461,33 @@ be read back.
 
 ## "I want to know whether the document is actually valid"
 
-`parse` enforces the grammar but deliberately allows one thing CSON
-forbids: duplicate object keys (`docs/spec/as-implemented.md` explains
-why — refusing them would make such a file impossible to open and fix).
-If your program needs the constraint, ask for it:
+`parse` already refuses the one constraint that is easy to violate by
+hand — CSON inherits JSON's requirement that object keys be unique —
+and names the offender by path:
 
 ```rust
-let doc = cson_edit::parse("a: 1\nb: 2\na: 3\n")?;
-
-assert_eq!(doc.duplicate_keys(), ["a"]);   // paths: "server.host", "hosts[1].n"
-assert!(doc.validate().is_err());          // the same thing as a Result
+assert!(cson_edit::parse("a: 1\nb: 2\na: 3\n").is_err());
 # Ok::<(), cson_edit::ParseError>(())
 ```
 
-Deserializing into a struct already rejects duplicates — `serde`'s
-derived code fails with `duplicate field`. Deserializing into a *map*
-does not: the later entry wins silently. So validate first whenever a
-map is the target.
+That is unhelpful when your intent is to *fix* such a file, so there is
+a door: `parse_lenient` waives the rule and hands the duplicates back,
+so waiving it cannot swallow the problem quietly.
+
+```rust
+let (doc, duplicates) = cson_edit::parse_lenient("a: 1\nb: 2\na: 3\n")?;
+assert_eq!(duplicates, ["a"]);             // paths: "server.host", "hosts[1].n"
+
+// Both entries are there, so the file can be repaired and written back.
+assert_eq!(doc.root().value().as_object().map(|o| o.len()), Some(3));
+# Ok::<(), cson_edit::ParseError>(())
+```
+
+`Value::insert` appends without checking too, since a tree mid-edit may
+be temporarily invalid. `doc.validate()` and `doc.duplicate_keys()` ask
+whether it still is — worth doing before deserializing into a *map*,
+which would let a later entry overwrite an earlier one silently. (Into
+a struct it would fail loudly, with `duplicate field`.)
 
 ## Error handling
 

@@ -412,7 +412,8 @@ fn double_quoted_strings_handle_surrogate_pairs() {
 
 #[test]
 fn object_get_finds_first_of_duplicate_keys() {
-    let doc = parse(r#"{a: 1, b: 2, a: 3}"#).unwrap();
+    // parse() refuses duplicates now, so this needs the lenient door.
+    let (doc, _) = parse_lenient(r#"{a: 1, b: 2, a: 3}"#).unwrap();
     let root = doc.root().value();
     match root.get("a").unwrap().value() {
         Value::Number(n) => assert_eq!(n.as_str(), "1"),
@@ -736,13 +737,14 @@ fn edit_errors_carry_no_position_and_say_so() {
 
 #[test]
 fn duplicate_keys_are_reported_with_their_paths() {
-    // parse() keeps duplicates (see docs/spec/as-implemented.md); this is
-    // the reporting half of that bargain, which was missing.
-    let doc = parse(
+    let (doc, reported) = parse_lenient(
         "a: 1\nb: 2\na: 3\nserver: {\n  host: \"x\"\n  host: \"y\"\n}\nhosts: [{n: 1}, {n: 1, n: 2}]\n",
     )
     .unwrap();
     assert_eq!(doc.duplicate_keys(), ["a", "server.host", "hosts[1].n"]);
+    // parse_lenient hands back the same list, so waiving the rule cannot
+    // quietly swallow the problem.
+    assert_eq!(reported, doc.duplicate_keys());
 
     let err = doc.validate().unwrap_err();
     assert!(err.message().contains("duplicate key `a`"), "got {err}");
@@ -758,7 +760,7 @@ fn a_conforming_document_validates() {
 
 #[test]
 fn a_key_repeated_three_times_is_reported_once() {
-    let doc = parse("a: 1\na: 2\na: 3\n").unwrap();
+    let (doc, _) = parse_lenient("a: 1\na: 2\na: 3\n").unwrap();
     assert_eq!(doc.duplicate_keys(), ["a"]);
     assert!(doc.validate().unwrap_err().message().contains("duplicate key `a`"));
 }
@@ -767,4 +769,40 @@ fn a_key_repeated_three_times_is_reported_once() {
 fn the_same_key_in_sibling_objects_is_not_a_duplicate() {
     let doc = parse("one: { k: 1 }\ntwo: { k: 2 }\n").unwrap();
     assert!(doc.duplicate_keys().is_empty(), "got {:?}", doc.duplicate_keys());
+}
+
+#[test]
+fn parse_refuses_a_duplicate_key_and_names_its_path() {
+    // CSON inherits JSON's unique-key requirement; parse() applies it.
+    let err = parse("a: 1\nb: 2\na: 3\n").unwrap_err();
+    assert!(err.message().contains("duplicate key `a`"), "got {err}");
+
+    let nested = parse("server: {\n  host: \"x\"\n  host: \"y\"\n}\n").unwrap_err();
+    assert!(nested.message().contains("server.host"), "got {nested}");
+
+    // The check runs on the finished tree, so there is no position to
+    // report -- the path stands in for it, and Display says only that.
+    assert_eq!(err.line(), 0);
+    assert_eq!(alloc::format!("{err}"), err.message());
+
+    // A conforming document is unaffected.
+    assert!(parse("one: { k: 1 }\ntwo: { k: 2 }\n").is_ok());
+}
+
+#[test]
+fn the_typed_entry_points_inherit_the_strictness() {
+    // from_str goes through parse, so a map target no longer silently
+    // keeps the last of two duplicate keys.
+    type Map = alloc::collections::BTreeMap<alloc::string::String, i64>;
+    assert!(crate::from_str::<Map>("{a: 1, a: 2}").is_err());
+    assert!(crate::from_str::<Map>("{a: 1, b: 2}").is_ok());
+}
+
+#[test]
+fn parse_lenient_accepts_a_conforming_document_with_an_empty_report() {
+    let (doc, reported) = parse_lenient("a: 1\nb: 2\n").unwrap();
+    assert!(reported.is_empty());
+    assert!(doc.validate().is_ok());
+    // and it is an ordinary document otherwise
+    assert_eq!(doc.to_cson_string(), "a: 1\nb: 2\n");
 }

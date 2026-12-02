@@ -168,7 +168,10 @@ pub enum Value<'a> {
     /// `{ ... }`, or a bare (brace-less) top-level document.
     Object {
         /// The object's key/value pairs, in source (or insertion) order.
-        /// Duplicate keys are preserved as separate entries, not merged.
+        /// The tree can hold duplicate keys as separate entries, though
+        /// CSON cannot: [`parse`] refuses such a document, while
+        /// [`parse_lenient`] and [`Value::insert`] allow one.
+        /// [`Document::validate`] checks.
         entries: Vec<Entry<'a>>,
         /// Trivia before the closing `}`.
         trailing: Cow<'a, str>,
@@ -797,19 +800,15 @@ impl<'a> Document<'a> {
     /// root (`"server.port"`, `"hosts[2].name"`), in document order.
     /// Empty for a conforming document.
     ///
-    /// CSON inherits JSON's unique-key requirement -- the
-    /// specification says so explicitly -- but [`parse`] accepts
-    /// duplicates anyway and keeps them both, which is a deliberate
-    /// deviation (`docs/spec/as-implemented.md` records it). The reason
-    /// is that refusing them would make a file with a duplicated key
-    /// impossible to *open*, and so impossible to fix with this crate,
-    /// while merging them would silently delete one of the author's
-    /// lines along with its comment. Reporting is left to the caller
-    /// instead, which is what this method is for:
+    /// CSON inherits JSON's unique-key requirement, and [`parse`]
+    /// enforces it, so a document that got through `parse` has none of
+    /// these. This is for the documents that did not: the ones opened
+    /// with [`parse_lenient`], or trees built up by hand through
+    /// [`Value::insert`], which appends without checking.
     ///
     /// ```
     /// # fn main() -> Result<(), cson_edit::ParseError> {
-    /// let doc = cson_edit::parse("a: 1\nb: 2\na: 3\n")?;
+    /// let (doc, _) = cson_edit::parse_lenient("a: 1\nb: 2\na: 3\n")?;
     /// assert_eq!(doc.duplicate_keys(), ["a"]);
     ///
     /// let clean = cson_edit::parse("a: 1\nb: 2\n")?;
@@ -818,11 +817,11 @@ impl<'a> Document<'a> {
     /// # }
     /// ```
     ///
-    /// Note that the typed paths enforce the requirement already:
-    /// deserializing into a struct fails with `duplicate field`, since
-    /// that is what `serde`'s derived implementations do. Deserializing
-    /// into a map does not -- a later entry simply overwrites an
-    /// earlier one -- so check this first when a map is the target.
+    /// Deserializing into a struct would also catch a duplicate, since
+    /// `serde`'s derived implementations fail with `duplicate field`.
+    /// Deserializing into a *map* would not: a later entry overwrites
+    /// an earlier one silently. That is the case this method is for
+    /// when a hand-built or leniently parsed document is involved.
     pub fn duplicate_keys(&self) -> Vec<String> {
         fn walk(node: &Node<'_>, path: &str, out: &mut Vec<String>) {
             match &node.value {
@@ -861,8 +860,8 @@ impl<'a> Document<'a> {
         out
     }
 
-    /// Checks the document against the one constraint [`parse`]
-    /// deliberately does not enforce: that object keys are unique.
+    /// Checks that object keys are unique -- the constraint [`parse`]
+    /// applies on the way in and [`parse_lenient`] waives.
     ///
     /// `Ok(())` for a conforming document; otherwise an error naming
     /// the first duplicated key and how many there are in total. Use
@@ -870,7 +869,7 @@ impl<'a> Document<'a> {
     ///
     /// ```
     /// # fn main() -> Result<(), cson_edit::ParseError> {
-    /// let doc = cson_edit::parse("server: { host: \"a\", host: \"b\" }")?;
+    /// let (doc, _) = cson_edit::parse_lenient("server: { host: \"a\", host: \"b\" }")?;
     /// assert!(doc.validate().is_err());
     /// # Ok(())
     /// # }
@@ -1018,11 +1017,12 @@ impl<'a> Document<'a> {
     ///   removed from the document. If `T` skips fields that the file is
     ///   meant to keep, edit those keys by hand
     ///   ([`Value::get_mut`]/[`Node::set_value`]) instead of merging.
-    /// * **Duplicate keys**: CSON keeps them (see [`Value::Object`]),
-    ///   but a serialized `T` never has any. The first entry with a
-    ///   given key is the one merged into; later duplicates of that same
-    ///   key are left untouched, matching [`Value::get`]/
-    ///   [`Value::remove`]'s first-match convention.
+    /// * **Duplicate keys**: a serialized `T` never has any, and
+    ///   [`parse`] refuses a document that does -- but one opened with
+    ///   [`parse_lenient`], or built through [`Value::insert`], can.
+    ///   The first entry with a given key is the one merged into; later
+    ///   duplicates of that key are left untouched, matching
+    ///   [`Value::get`]/[`Value::remove`]'s first-match convention.
     pub fn merge_from<T>(&mut self, value: &T) -> ParseResult<()>
     where
         T: ?Sized + Serialize,
@@ -1046,9 +1046,59 @@ impl Document<'static> {
     }
 }
 
-/// Parse a CSON document from text, preserving comments for a later write.
+/// Parse a CSON document from text, preserving comments for a later
+/// write.
+///
+/// Conforming documents only: CSON inherits JSON's requirement that
+/// object keys be unique, and this refuses a document that breaks it,
+/// naming the offending key by path (`duplicate key `server.host``).
+/// The error has no line or column, because the check runs on the
+/// finished tree rather than during the scan -- the path is what
+/// identifies it.
+///
+/// Use [`parse_lenient`] when you need to open such a file anyway, for
+/// instance to find and fix the duplication.
 pub fn parse(input: &str) -> ParseResult<Document<'_>> {
-    parser::parse_document(input)
+    let doc = tri!(parser::parse_document(input));
+    tri!(doc.validate());
+    Ok(doc)
+}
+
+/// Parse a CSON document without enforcing that object keys are
+/// unique, returning the duplicates alongside it.
+///
+/// The only constraint this relaxes is the unique-key requirement;
+/// everything else is parsed exactly as [`parse`] does. It exists
+/// because [`parse`] cannot open a file that breaks that rule, which
+/// would make such a file impossible to *fix* with this crate --
+/// refusing to load a broken configuration is unhelpful in an editor,
+/// whose job is to repair it.
+///
+/// The duplicates are returned rather than left to be discovered, so
+/// that relaxing the rule cannot quietly swallow the problem. They come
+/// back as paths from the root, the same ones
+/// [`Document::duplicate_keys`] reports, and an empty `Vec` means the
+/// document was conforming after all:
+///
+/// ```
+/// # fn main() -> Result<(), cson_edit::ParseError> {
+/// let text = "host: \"a\"\n# the second one wins in most other parsers\nhost: \"b\"\n";
+///
+/// assert!(cson_edit::parse(text).is_err());
+///
+/// let (doc, duplicates) = cson_edit::parse_lenient(text)?;
+/// assert_eq!(duplicates, ["host"]);
+///
+/// // Both entries are in the tree, comment included, so the file can be
+/// // repaired and written back rather than being a dead end.
+/// assert_eq!(doc.root().value().as_object().map(|o| o.len()), Some(2));
+/// # Ok(())
+/// # }
+/// ```
+pub fn parse_lenient(input: &str) -> ParseResult<(Document<'_>, Vec<String>)> {
+    let doc = tri!(parser::parse_document(input));
+    let duplicates = doc.duplicate_keys();
+    Ok((doc, duplicates))
 }
 
 impl<'a> fmt::Display for Document<'a> {

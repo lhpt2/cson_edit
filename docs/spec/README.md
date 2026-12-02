@@ -39,10 +39,11 @@ it here carries no conditions.
 [`as-implemented.md`](as-implemented.md) spells this out as a changeset
 against `cson.md`, in the same `+`/`-` notation the specification uses
 against RFC 4627. In short: one grammar addition (`verbatim-string`
-becomes reachable from `value`), one constraint deliberately relaxed
-(duplicate keys are preserved instead of refused), two points the
-specification is silent on (a leading BOM is skipped, nesting is bounded
-at 128), and one ambiguity that is *not* a deviation because the
-specification resolves it itself.
+becomes reachable from `value`) and two points the specification is
+silent on (a leading BOM is skipped, nesting is bounded at 128). It also
+records two things that are *not* deviations but are easy to mistake for
+them: the unique-key requirement, which `parse` enforces and
+`parse_lenient` explicitly waives, and the one ambiguity the
+specification flags and resolves itself.
 
 See `docs/ARCHITECTURE.md` for how the parser is built around this.
