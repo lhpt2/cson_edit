@@ -215,7 +215,9 @@ impl<'a> CsonStr<'a> {
     /// source text it may have been borrowing. See
     /// [`Document::into_owned`].
     pub fn into_owned(self) -> CsonStr<'static> {
-        CsonStr { value: own(self.value) }
+        CsonStr {
+            value: own(self.value),
+        }
     }
 }
 
@@ -338,7 +340,11 @@ impl ParseError {
 
     /// An error with no position, for the editing methods.
     fn edit(message: &str) -> Self {
-        ParseError { message: message.to_string(), line: 0, column: 0 }
+        ParseError {
+            message: message.to_string(),
+            line: 0,
+            column: 0,
+        }
     }
 }
 
@@ -347,7 +353,11 @@ impl fmt::Display for ParseError {
         if self.line == 0 && self.column == 0 {
             return f.write_str(&self.message);
         }
-        write!(f, "{} at line {} column {}", self.message, self.line, self.column)
+        write!(
+            f,
+            "{} at line {} column {}",
+            self.message, self.line, self.column
+        )
     }
 }
 
@@ -369,7 +379,10 @@ impl<'a> Node<'a> {
     /// Builds a new node with an empty prefix (no comment) around
     /// `value`.
     pub fn new(value: Value<'a>) -> Self {
-        Node { prefix: Cow::Borrowed(""), value }
+        Node {
+            prefix: Cow::Borrowed(""),
+            value,
+        }
     }
 
     /// This node's value.
@@ -412,7 +425,9 @@ impl<'a> Node<'a> {
     pub fn set_prefix<S: Into<Cow<'a, str>>>(&mut self, text: S) -> ParseResult<()> {
         let text = text.into();
         if !trivia::is_valid_prefix(&text) {
-            return Err(ParseError::edit("a prefix may only contain whitespace and '#' comments"));
+            return Err(ParseError::edit(
+                "a prefix may only contain whitespace and '#' comments",
+            ));
         }
         self.prefix = text;
         Ok(())
@@ -421,7 +436,10 @@ impl<'a> Node<'a> {
     /// Takes ownership of this node and everything under it, detaching
     /// it from the source text. See [`Document::into_owned`].
     pub fn into_owned(self) -> Node<'static> {
-        Node { prefix: own(self.prefix), value: self.value.into_owned() }
+        Node {
+            prefix: own(self.prefix),
+            value: self.value.into_owned(),
+        }
     }
 }
 
@@ -464,7 +482,10 @@ impl<'a> Entry<'a> {
     /// Takes ownership of this entry and everything under it, detaching
     /// it from the source text. See [`Document::into_owned`].
     pub fn into_owned(self) -> Entry<'static> {
-        Entry { key: self.key.into_owned(), value: self.value.into_owned() }
+        Entry {
+            key: self.key.into_owned(),
+            value: self.value.into_owned(),
+        }
     }
 }
 
@@ -563,9 +584,11 @@ impl<'a> Value<'a> {
     /// most JSON implementations.
     pub fn get(&self, key: &str) -> Option<&Node<'a>> {
         match self {
-            Value::Object { entries, .. } => {
-                entries.iter().rev().find(|e| e.key_str() == Some(key)).map(Entry::value)
-            }
+            Value::Object { entries, .. } => entries
+                .iter()
+                .rev()
+                .find(|e| e.key_str() == Some(key))
+                .map(Entry::value),
             _ => None,
         }
     }
@@ -573,9 +596,11 @@ impl<'a> Value<'a> {
     /// Mutable version of [`Value::get`].
     pub fn get_mut(&mut self, key: &str) -> Option<&mut Node<'a>> {
         match self {
-            Value::Object { entries, .. } => {
-                entries.iter_mut().rev().find(|e| e.key_str() == Some(key)).map(Entry::value_mut)
-            }
+            Value::Object { entries, .. } => entries
+                .iter_mut()
+                .rev()
+                .find(|e| e.key_str() == Some(key))
+                .map(Entry::value_mut),
             _ => None,
         }
     }
@@ -595,7 +620,10 @@ impl<'a> Value<'a> {
     {
         match self {
             Value::Object { entries, .. } => {
-                entries.push(Entry { key: Node::new(Value::Str(CsonStr::new(key))), value });
+                entries.push(Entry {
+                    key: Node::new(Value::Str(CsonStr::new(key))),
+                    value,
+                });
                 Ok(())
             }
             _ => Err(ParseError::edit("Value::insert needs an object")),
@@ -623,7 +651,8 @@ impl<'a> Value<'a> {
                 let value_prefix = core::mem::replace(&mut removed.value.prefix, Cow::Borrowed(""));
                 let moved = concat_prefix(key_prefix, value_prefix);
                 if idx < entries.len() {
-                    let next_prefix = core::mem::replace(&mut entries[idx].key.prefix, Cow::Borrowed(""));
+                    let next_prefix =
+                        core::mem::replace(&mut entries[idx].key.prefix, Cow::Borrowed(""));
                     entries[idx].key.prefix = concat_prefix(moved, next_prefix);
                 } else {
                     let old_trailing = core::mem::replace(trailing, Cow::Borrowed(""));
@@ -684,7 +713,8 @@ impl<'a> Value<'a> {
                 let mut removed = items.remove(index);
                 let moved = core::mem::replace(&mut removed.prefix, Cow::Borrowed(""));
                 if index < items.len() {
-                    let next_prefix = core::mem::replace(&mut items[index].prefix, Cow::Borrowed(""));
+                    let next_prefix =
+                        core::mem::replace(&mut items[index].prefix, Cow::Borrowed(""));
                     items[index].prefix = concat_prefix(moved, next_prefix);
                 } else {
                     let old_trailing = core::mem::replace(trailing, Cow::Borrowed(""));
@@ -792,7 +822,9 @@ impl<'a> Document<'a> {
     /// always succeeds.
     pub fn set_bare_root(&mut self, bare_root: bool) -> ParseResult<()> {
         if bare_root && !matches!(self.root.value, Value::Object { .. }) {
-            return Err(ParseError::edit("only an object can be written without its outer braces"));
+            return Err(ParseError::edit(
+                "only an object can be written without its outer braces",
+            ));
         }
         self.bare_root = bare_root;
         Ok(())
@@ -845,8 +877,11 @@ impl<'a> Document<'a> {
                     }
                     for entry in entries {
                         let Some(key) = entry.key_str() else { continue };
-                        let child =
-                            if path.is_empty() { key.to_string() } else { alloc::format!("{path}.{key}") };
+                        let child = if path.is_empty() {
+                            key.to_string()
+                        } else {
+                            alloc::format!("{path}.{key}")
+                        };
                         walk(entry.value(), &child, out);
                     }
                 }
@@ -881,7 +916,10 @@ impl<'a> Document<'a> {
         let dups = self.duplicate_keys();
         match dups.len() {
             0 => Ok(()),
-            1 => Err(ParseError::edit(&alloc::format!("duplicate key `{}`", dups[0]))),
+            1 => Err(ParseError::edit(&alloc::format!(
+                "duplicate key `{}`",
+                dups[0]
+            ))),
             n => Err(ParseError::edit(&alloc::format!(
                 "duplicate key `{}`, and {} more",
                 dups[0],
@@ -1059,7 +1097,12 @@ impl Document<'static> {
         T: ?Sized + serde::ser::Serialize,
     {
         let root = tri!(ser::to_node(value));
-        Ok(Document { root, suffix: Cow::Borrowed(""), bare_root: false, style: Style::default() })
+        Ok(Document {
+            root,
+            suffix: Cow::Borrowed(""),
+            bare_root: false,
+            style: Style::default(),
+        })
     }
 }
 
@@ -1192,7 +1235,13 @@ where
 {
     let s = match core::str::from_utf8(v) {
         Ok(s) => s,
-        Err(e) => return Err(ParseError { message: e.to_string(), line: 0, column: 0 }),
+        Err(e) => {
+            return Err(ParseError {
+                message: e.to_string(),
+                line: 0,
+                column: 0,
+            })
+        }
     };
     from_str(s)
 }
@@ -1241,7 +1290,11 @@ where
 
 #[cfg(feature = "std")]
 fn io_error(e: std::io::Error) -> ParseError {
-    ParseError { message: e.to_string(), line: 0, column: 0 }
+    ParseError {
+        message: e.to_string(),
+        line: 0,
+        column: 0,
+    }
 }
 
 /// Deserialize an instance of `T` from CSON text read from an

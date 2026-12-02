@@ -36,7 +36,11 @@ use serde::de::{
 impl de::Error for ParseError {
     #[cold]
     fn custom<T: fmt::Display>(msg: T) -> Self {
-        ParseError { message: msg.to_string(), line: 0, column: 0 }
+        ParseError {
+            message: msg.to_string(),
+            line: 0,
+            column: 0,
+        }
     }
 }
 
@@ -93,7 +97,10 @@ where
     }
     match raw.parse::<f64>() {
         Ok(f) => visitor.visit_f64(f),
-        Err(_) => Err(de::Error::custom(alloc::format!("invalid number literal {:?}", raw))),
+        Err(_) => Err(de::Error::custom(alloc::format!(
+            "invalid number literal {:?}",
+            raw
+        ))),
     }
 }
 
@@ -181,17 +188,28 @@ impl<'a, 'de> serde::Deserializer<'de> for &'de Node<'a> {
                     _ => return Err(self.invalid_type(&"string or map")),
                 };
                 let _ = (name, variants);
-                visitor.visit_enum(EnumRefDeserializer { variant, value: Some(&entry.value) })
+                visitor.visit_enum(EnumRefDeserializer {
+                    variant,
+                    value: Some(&entry.value),
+                })
             }
-            Value::Str(s) => {
-                visitor.visit_enum(EnumRefDeserializer { variant: s.as_str(), value: None })
-            }
-            other => Err(de::Error::invalid_type(other.unexpected(), &"string or map")),
+            Value::Str(s) => visitor.visit_enum(EnumRefDeserializer {
+                variant: s.as_str(),
+                value: None,
+            }),
+            other => Err(de::Error::invalid_type(
+                other.unexpected(),
+                &"string or map",
+            )),
         }
     }
 
     #[inline]
-    fn deserialize_newtype_struct<V>(self, _name: &'static str, visitor: V) -> Result<V::Value, ParseError>
+    fn deserialize_newtype_struct<V>(
+        self,
+        _name: &'static str,
+        visitor: V,
+    ) -> Result<V::Value, ParseError>
     where
         V: Visitor<'de>,
     {
@@ -260,7 +278,11 @@ impl<'a, 'de> serde::Deserializer<'de> for &'de Node<'a> {
         }
     }
 
-    fn deserialize_unit_struct<V>(self, _name: &'static str, visitor: V) -> Result<V::Value, ParseError>
+    fn deserialize_unit_struct<V>(
+        self,
+        _name: &'static str,
+        visitor: V,
+    ) -> Result<V::Value, ParseError>
     where
         V: Visitor<'de>,
     {
@@ -516,7 +538,10 @@ impl<'de> VariantAccess<'de> for VariantRefDeserializer<'de> {
     {
         match self.value {
             Some(node) => seed.deserialize(node),
-            None => Err(de::Error::invalid_type(Unexpected::UnitVariant, &"newtype variant")),
+            None => Err(de::Error::invalid_type(
+                Unexpected::UnitVariant,
+                &"newtype variant",
+            )),
         }
     }
 
@@ -533,9 +558,15 @@ impl<'de> VariantAccess<'de> for VariantRefDeserializer<'de> {
                         visit_array(items, visitor)
                     }
                 }
-                other => Err(de::Error::invalid_type(other.unexpected(), &"tuple variant")),
+                other => Err(de::Error::invalid_type(
+                    other.unexpected(),
+                    &"tuple variant",
+                )),
             },
-            None => Err(de::Error::invalid_type(Unexpected::UnitVariant, &"tuple variant")),
+            None => Err(de::Error::invalid_type(
+                Unexpected::UnitVariant,
+                &"tuple variant",
+            )),
         }
     }
 
@@ -550,9 +581,15 @@ impl<'de> VariantAccess<'de> for VariantRefDeserializer<'de> {
         match self.value {
             Some(node) => match &node.value {
                 Value::Object { entries, .. } => visit_object(entries, visitor),
-                other => Err(de::Error::invalid_type(other.unexpected(), &"struct variant")),
+                other => Err(de::Error::invalid_type(
+                    other.unexpected(),
+                    &"struct variant",
+                )),
             },
-            None => Err(de::Error::invalid_type(Unexpected::UnitVariant, &"struct variant")),
+            None => Err(de::Error::invalid_type(
+                Unexpected::UnitVariant,
+                &"struct variant",
+            )),
         }
     }
 }
@@ -583,7 +620,10 @@ macro_rules! deserialize_numeric_key_impl {
         {
             match self.key.parse::<$ty>() {
                 Ok(v) => visitor.$visit(v),
-                Err(_) => Err(de::Error::invalid_value(Unexpected::Str(&self.key), &visitor)),
+                Err(_) => Err(de::Error::invalid_value(
+                    Unexpected::Str(&self.key),
+                    &visitor,
+                )),
             }
         }
     };
@@ -622,7 +662,10 @@ impl<'de> serde::Deserializer<'de> for MapKeyDeserializer<'de> {
         match &*self.key {
             "true" => visitor.visit_bool(true),
             "false" => visitor.visit_bool(false),
-            _ => Err(de::Error::invalid_type(Unexpected::Str(&self.key), &visitor)),
+            _ => Err(de::Error::invalid_type(
+                Unexpected::Str(&self.key),
+                &visitor,
+            )),
         }
     }
 
@@ -635,7 +678,11 @@ impl<'de> serde::Deserializer<'de> for MapKeyDeserializer<'de> {
     }
 
     #[inline]
-    fn deserialize_newtype_struct<V>(self, _name: &'static str, visitor: V) -> Result<V::Value, ParseError>
+    fn deserialize_newtype_struct<V>(
+        self,
+        _name: &'static str,
+        visitor: V,
+    ) -> Result<V::Value, ParseError>
     where
         V: Visitor<'de>,
     {
@@ -651,7 +698,9 @@ impl<'de> serde::Deserializer<'de> for MapKeyDeserializer<'de> {
     where
         V: Visitor<'de>,
     {
-        self.key.into_deserializer().deserialize_enum(name, variants, visitor)
+        self.key
+            .into_deserializer()
+            .deserialize_enum(name, variants, visitor)
     }
 
     serde::forward_to_deserialize_any! {
@@ -659,4 +708,3 @@ impl<'de> serde::Deserializer<'de> for MapKeyDeserializer<'de> {
         map struct identifier ignored_any
     }
 }
-

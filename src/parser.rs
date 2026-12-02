@@ -73,7 +73,10 @@ pub fn parse_document(input: &str) -> ParseResult<Document<'_>> {
         return Ok(Document {
             root: Node {
                 prefix: Cow::Borrowed(""),
-                value: Value::Object { entries: Vec::new(), trailing: Cow::Borrowed("") },
+                value: Value::Object {
+                    entries: Vec::new(),
+                    trailing: Cow::Borrowed(""),
+                },
             },
             suffix,
             bare_root: true,
@@ -86,20 +89,35 @@ pub fn parse_document(input: &str) -> ParseResult<Document<'_>> {
             let prefix = p.take_prefix(0);
             p.pos = 1;
             let (entries, trailing) = tri!(p.parse_object_body());
-            (Node { prefix, value: Value::Object { entries, trailing } }, false)
+            (
+                Node {
+                    prefix,
+                    value: Value::Object { entries, trailing },
+                },
+                false,
+            )
         }
         RealTok::LBracket => {
             let prefix = p.take_prefix(0);
             p.pos = 1;
             let (items, trailing) = tri!(p.parse_array_body());
-            (Node { prefix, value: Value::Array { items, trailing } }, false)
+            (
+                Node {
+                    prefix,
+                    value: Value::Array { items, trailing },
+                },
+                false,
+            )
         }
         _ => {
             let entries = tri!(p.parse_bare_root_entries());
             (
                 Node {
                     prefix: Cow::Borrowed(""),
-                    value: Value::Object { entries, trailing: Cow::Borrowed("") },
+                    value: Value::Object {
+                        entries,
+                        trailing: Cow::Borrowed(""),
+                    },
                 },
                 true,
             )
@@ -110,7 +128,12 @@ pub fn parse_document(input: &str) -> ParseResult<Document<'_>> {
         return Err(p.error_here("unexpected trailing content after root value"));
     }
     let suffix = p.take_prefix(n);
-    Ok(Document { root, suffix, bare_root, style: p.style })
+    Ok(Document {
+        root,
+        suffix,
+        bare_root,
+        style: p.style,
+    })
 }
 
 impl<'a> Parser<'a> {
@@ -144,7 +167,11 @@ impl<'a> Parser<'a> {
     }
 
     fn eof_error(&self, message: &str) -> ParseError {
-        lexer::error_at(self.input, self.input.len(), alloc::string::ToString::to_string(message))
+        lexer::error_at(
+            self.input,
+            self.input.len(),
+            alloc::string::ToString::to_string(message),
+        )
     }
 
     fn parse_value(&mut self) -> ParseResult<Node<'a>> {
@@ -155,32 +182,55 @@ impl<'a> Parser<'a> {
             Some(RealTok::LBrace) => {
                 self.pos += 1;
                 let (entries, trailing) = tri!(self.parse_object_body());
-                Ok(Node { prefix, value: Value::Object { entries, trailing } })
+                Ok(Node {
+                    prefix,
+                    value: Value::Object { entries, trailing },
+                })
             }
             Some(RealTok::LBracket) => {
                 self.pos += 1;
                 let (items, trailing) = tri!(self.parse_array_body());
-                Ok(Node { prefix, value: Value::Array { items, trailing } })
+                Ok(Node {
+                    prefix,
+                    value: Value::Array { items, trailing },
+                })
             }
             Some(RealTok::Number(raw)) => {
                 let raw = *raw;
                 self.pos += 1;
-                Ok(Node { prefix, value: Value::Number(Number { raw: Cow::Borrowed(raw) }) })
+                Ok(Node {
+                    prefix,
+                    value: Value::Number(Number {
+                        raw: Cow::Borrowed(raw),
+                    }),
+                })
             }
             Some(RealTok::Str(s, quote)) => {
                 let quote = super::style::Quote::from(*quote);
                 self.style.note_value_quote(quote);
                 let s = s.clone();
                 self.pos += 1;
-                Ok(Node { prefix, value: Value::Str(CsonStr { value: s }) })
+                Ok(Node {
+                    prefix,
+                    value: Value::Str(CsonStr { value: s }),
+                })
             }
             Some(RealTok::Bare(text)) => {
                 let text = *text;
                 self.pos += 1;
                 match text {
-                    "true" => Ok(Node { prefix, value: Value::Bool(true) }),
-                    "false" => Ok(Node { prefix, value: Value::Bool(false) }),
-                    "null" => Ok(Node { prefix, value: Value::Null }),
+                    "true" => Ok(Node {
+                        prefix,
+                        value: Value::Bool(true),
+                    }),
+                    "false" => Ok(Node {
+                        prefix,
+                        value: Value::Bool(false),
+                    }),
+                    "null" => Ok(Node {
+                        prefix,
+                        value: Value::Null,
+                    }),
                     _ => Err(self.error_here(
                         "a bare (unquoted) string is only allowed as an object key, not as a value",
                     )),
@@ -202,7 +252,8 @@ impl<'a> Parser<'a> {
         }
         let mut extra_prefix = String::new();
         loop {
-            let is_next_fragment = matches!(self.toks.get(self.pos), Some(RealTok::VerbatimFragment(_)));
+            let is_next_fragment =
+                matches!(self.toks.get(self.pos), Some(RealTok::VerbatimFragment(_)));
             let breaks_merge = self.blank_line.get(self.pos).copied().unwrap_or(false);
             if is_next_fragment && !breaks_merge {
                 // A comment sitting between two fragments is `ws`, not a
@@ -233,7 +284,12 @@ impl<'a> Parser<'a> {
         let joined = parts.join("\n");
         let mut prefix_owned = prefix.into_owned();
         prefix_owned.push_str(&extra_prefix);
-        Ok(Node { prefix: Cow::Owned(prefix_owned), value: Value::Str(CsonStr { value: Cow::Owned(joined) }) })
+        Ok(Node {
+            prefix: Cow::Owned(prefix_owned),
+            value: Value::Str(CsonStr {
+                value: Cow::Owned(joined),
+            }),
+        })
     }
 
     fn parse_key(&mut self) -> ParseResult<Node<'a>> {
@@ -241,19 +297,33 @@ impl<'a> Parser<'a> {
         let prefix = self.take_prefix(idx);
         match self.toks.get(self.pos) {
             Some(RealTok::Str(s, quote)) => {
-                self.style.note_key_style(match quote {
-                    QuoteKind::Double => KeyStyle::Double,
-                    QuoteKind::Single => KeyStyle::Single,
-                });
+                // A key the writer must quote whatever the style (see
+                // `writer::is_valid_bare`) says nothing about the style.
+                if !s.starts_with('\u{FEFF}') {
+                    self.style.note_key_style(match quote {
+                        QuoteKind::Double => KeyStyle::Double,
+                        QuoteKind::Single => KeyStyle::Single,
+                    });
+                }
                 let s = s.clone();
                 self.pos += 1;
-                Ok(Node { prefix, value: Value::Str(CsonStr { value: s }) })
+                Ok(Node {
+                    prefix,
+                    value: Value::Str(CsonStr { value: s }),
+                })
             }
             Some(RealTok::Bare(text)) => {
-                self.style.note_key_style(KeyStyle::Bare);
+                if !text.starts_with('\u{FEFF}') {
+                    self.style.note_key_style(KeyStyle::Bare);
+                }
                 let text = *text;
                 self.pos += 1;
-                Ok(Node { prefix, value: Value::Str(CsonStr { value: Cow::Borrowed(text) }) })
+                Ok(Node {
+                    prefix,
+                    value: Value::Str(CsonStr {
+                        value: Cow::Borrowed(text),
+                    }),
+                })
             }
             _ => Err(self.error_here("expected an object key")),
         }
@@ -303,7 +373,9 @@ impl<'a> Parser<'a> {
                 Some(RealTok::RBrace) => break,
                 _ => {
                     if !self.gap_has_newline(self.pos) {
-                        return Err(self.error_here("expected ',' or a newline between object entries"));
+                        return Err(
+                            self.error_here("expected ',' or a newline between object entries")
+                        );
                     }
                     self.style.note_commas(false);
                 }
@@ -347,7 +419,9 @@ impl<'a> Parser<'a> {
                 Some(RealTok::RBracket) => break,
                 _ => {
                     if !self.gap_has_newline(self.pos) {
-                        return Err(self.error_here("expected ',' or a newline between array elements"));
+                        return Err(
+                            self.error_here("expected ',' or a newline between array elements")
+                        );
                     }
                     self.style.note_commas(false);
                 }
@@ -386,7 +460,9 @@ impl<'a> Parser<'a> {
                 None => break,
                 _ => {
                     if !self.gap_has_newline(self.pos) {
-                        return Err(self.error_here("expected ',' or a newline between object entries"));
+                        return Err(
+                            self.error_here("expected ',' or a newline between object entries")
+                        );
                     }
                     self.style.note_commas(false);
                 }

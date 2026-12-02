@@ -32,7 +32,10 @@ fn main() -> Result<(), cson_edit::ParseError> {
         separator: Some(Separator::Equals),
         value_quote: Some(Quote::Single),
         key_style: Some(KeyStyle::Double),
-        indent: Some(Indent { ch: IndentChar::Space, width: 4 }),
+        indent: Some(Indent {
+            ch: IndentChar::Space,
+            width: 4,
+        }),
         ..Style::default()
     });
     println!("with a custom Style:\n{}", doc.to_cson_string());

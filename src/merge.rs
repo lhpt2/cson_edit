@@ -51,15 +51,30 @@ pub(crate) fn merge_value<'a>(old: &mut Value<'a>, new: Value<'static>) {
             Value::Str(a) if a.as_str() == b.as_str() => {}
             _ => *old = Value::Str(b),
         },
-        Value::Array { items: new_items, .. } => match old {
+        Value::Array {
+            items: new_items, ..
+        } => match old {
             Value::Array { .. } => merge_array(old, new_items),
             // Shape change (old was a scalar/object, new is an array):
             // there's no field-by-field diff to do, so replace it.
-            _ => *old = Value::Array { items: new_items, trailing: Cow::Borrowed("") },
+            _ => {
+                *old = Value::Array {
+                    items: new_items,
+                    trailing: Cow::Borrowed(""),
+                }
+            }
         },
-        Value::Object { entries: new_entries, .. } => match old {
+        Value::Object {
+            entries: new_entries,
+            ..
+        } => match old {
             Value::Object { .. } => merge_object(old, new_entries),
-            _ => *old = Value::Object { entries: new_entries, trailing: Cow::Borrowed("") },
+            _ => {
+                *old = Value::Object {
+                    entries: new_entries,
+                    trailing: Cow::Borrowed(""),
+                }
+            }
         },
     }
 }
@@ -74,7 +89,10 @@ fn merge_array<'a>(old: &mut Value<'a>, new_items: Vec<Node<'static>>) {
     let common = old_len.min(new_len);
 
     let mut new_iter = new_items.into_iter();
-    if let Value::Array { items: old_items, .. } = old {
+    if let Value::Array {
+        items: old_items, ..
+    } = old
+    {
         for slot in old_items.iter_mut().take(common) {
             let new_item = new_iter.next().expect("common <= new_len");
             merge_value(slot.value_mut(), new_item.into_value());
@@ -82,7 +100,10 @@ fn merge_array<'a>(old: &mut Value<'a>, new_items: Vec<Node<'static>>) {
     }
 
     if new_len > old_len {
-        if let Value::Array { items: old_items, .. } = old {
+        if let Value::Array {
+            items: old_items, ..
+        } = old
+        {
             old_items.extend(new_iter);
         }
     } else {
@@ -110,14 +131,18 @@ fn merge_object<'a>(old: &mut Value<'a>, new_entries: Vec<Entry<'static>>) {
         };
 
         let existing = match old {
-            Value::Object { entries, .. } => {
-                entries.iter_mut().rev().find(|e| e.key_str() == Some(&*key))
-            }
+            Value::Object { entries, .. } => entries
+                .iter_mut()
+                .rev()
+                .find(|e| e.key_str() == Some(&*key)),
             _ => None,
         };
 
         if let Some(existing) = existing {
-            merge_value(existing.value_mut().value_mut(), new_entry.value.into_value());
+            merge_value(
+                existing.value_mut().value_mut(),
+                new_entry.value.into_value(),
+            );
         } else if let Value::Object { entries, .. } = old {
             entries.push(Entry {
                 key: Node::new(Value::Str(CsonStr::new(key.clone()))),

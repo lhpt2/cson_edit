@@ -40,7 +40,10 @@ fn deserialize_struct_from_parsed_document_with_comments() {
         cfg,
         Config {
             name: "svc".to_string(),
-            server: Address { host: "localhost".to_string(), port: 8080 },
+            server: Address {
+                host: "localhost".to_string(),
+                port: 8080
+            },
             tags: vec!["a".to_string(), "b".to_string()],
             retries: None,
         }
@@ -108,7 +111,10 @@ fn enum_variants_round_trip_through_deserialize() {
 fn to_node_produces_expected_shape() {
     let cfg = Config {
         name: "svc".to_string(),
-        server: Address { host: "localhost".to_string(), port: 8080 },
+        server: Address {
+            host: "localhost".to_string(),
+            port: 8080,
+        },
         tags: vec!["a".to_string()],
         retries: Some(3),
     };
@@ -130,7 +136,10 @@ fn to_node_produces_expected_shape() {
 fn from_serialize_then_write_then_reparse_round_trips_the_value() {
     let cfg = Config {
         name: "svc".to_string(),
-        server: Address { host: "localhost".to_string(), port: 8080 },
+        server: Address {
+            host: "localhost".to_string(),
+            port: 8080,
+        },
         tags: vec!["a".to_string(), "b".to_string()],
         retries: Some(3),
     };
@@ -159,7 +168,12 @@ fn from_serialize_handles_enums_options_and_maps() {
     let mut map = BTreeMap::new();
     map.insert("x".to_string(), 1);
     map.insert("y".to_string(), 2);
-    let w = Wrapper { shape: Shape::Rect { w: 3.0, h: 4.0 }, maybe: Some(5), nothing: None, map };
+    let w = Wrapper {
+        shape: Shape::Rect { w: 3.0, h: 4.0 },
+        maybe: Some(5),
+        nothing: None,
+        map,
+    };
 
     let doc = Document::from_serialize(&w).unwrap();
     let text = doc.to_cson_string();
@@ -183,7 +197,10 @@ fn deserialize_rejects_wrong_shape_with_an_error() {
 fn top_level_from_str_and_to_string_round_trip() {
     let cfg = Config {
         name: "svc".to_string(),
-        server: Address { host: "localhost".to_string(), port: 8080 },
+        server: Address {
+            host: "localhost".to_string(),
+            port: 8080,
+        },
         tags: vec!["a".to_string()],
         retries: Some(1),
     };
@@ -209,7 +226,10 @@ fn top_level_from_str_sees_comments_but_the_struct_does_not_need_to_care() {
 
 #[test]
 fn top_level_from_slice_and_to_vec_round_trip() {
-    let cfg = Address { host: "localhost".to_string(), port: 8080 };
+    let cfg = Address {
+        host: "localhost".to_string(),
+        port: 8080,
+    };
     let bytes = crate::to_vec(&cfg).unwrap();
     let cfg2: Address = crate::from_slice(&bytes).unwrap();
     assert_eq!(cfg, cfg2);
@@ -218,7 +238,10 @@ fn top_level_from_slice_and_to_vec_round_trip() {
 #[cfg(feature = "std")]
 #[test]
 fn top_level_from_reader_and_to_writer_round_trip() {
-    let cfg = Address { host: "localhost".to_string(), port: 8080 };
+    let cfg = Address {
+        host: "localhost".to_string(),
+        port: 8080,
+    };
     let mut buf: Vec<u8> = Vec::new();
     crate::to_writer(&mut buf, &cfg).unwrap();
     let cfg2: Address = crate::from_reader(&buf[..]).unwrap();
@@ -342,7 +365,10 @@ fn merge_from_grows_and_shrinks_arrays_positionally() {
     assert!(text.contains("# about b"));
 
     // shrink back past the commented element
-    doc.merge_from(&Holder { items: vec!["a".to_string()] }).unwrap();
+    doc.merge_from(&Holder {
+        items: vec!["a".to_string()],
+    })
+    .unwrap();
     let text = doc.to_cson_string();
     assert!(text.contains("\"a\""));
     assert!(!text.contains("\"b\""));
@@ -366,7 +392,13 @@ fn merge_from_replaces_a_node_whose_shape_changed() {
     let mut doc = parse("# about thing\nthing: 1\n").unwrap();
     let _: Scalar = doc.deserialize().unwrap();
 
-    doc.merge_from(&Nested { thing: Address { host: "h".to_string(), port: 1 } }).unwrap();
+    doc.merge_from(&Nested {
+        thing: Address {
+            host: "h".to_string(),
+            port: 1,
+        },
+    })
+    .unwrap();
 
     let text = doc.to_cson_string();
     assert!(text.contains("host"));
@@ -376,7 +408,8 @@ fn merge_from_replaces_a_node_whose_shape_changed() {
 
 #[test]
 fn merge_from_result_stays_a_fixpoint_and_reparses_to_the_merged_value() {
-    let src = "# header\nname = \"svc\"\nserver: { host: \"h\", port: 1 }\ntags: [\"x\"]\nretries: 2\n";
+    let src =
+        "# header\nname = \"svc\"\nserver: { host: \"h\", port: 1 }\ntags: [\"x\"]\nretries: 2\n";
     let mut doc = parse(src).unwrap();
     let mut cfg: Config = doc.deserialize().unwrap();
     cfg.tags.push("y".to_string());

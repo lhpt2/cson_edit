@@ -36,15 +36,22 @@ use core::fmt::Display;
 use serde::ser::{self, Serialize};
 
 fn node(value: Value<'static>) -> Node<'static> {
-    Node { prefix: Cow::Borrowed(""), value }
+    Node {
+        prefix: Cow::Borrowed(""),
+        value,
+    }
 }
 
 fn str_node(s: String) -> Node<'static> {
-    node(Value::Str(CsonStr { value: Cow::Owned(s) }))
+    node(Value::Str(CsonStr {
+        value: Cow::Owned(s),
+    }))
 }
 
 fn number_node(raw: String) -> Node<'static> {
-    node(Value::Number(Number { raw: Cow::Owned(raw) }))
+    node(Value::Number(Number {
+        raw: Cow::Owned(raw),
+    }))
 }
 
 /// Serialize `value` into a fresh, comment-free [`Node`]`<'static>`.
@@ -161,7 +168,10 @@ impl ser::Serializer for Serializer {
             .iter()
             .map(|&b| number_node((b).to_string()))
             .collect();
-        Ok(node(Value::Array { items, trailing: Cow::Borrowed("") }))
+        Ok(node(Value::Array {
+            items,
+            trailing: Cow::Borrowed(""),
+        }))
     }
 
     #[inline]
@@ -185,7 +195,11 @@ impl ser::Serializer for Serializer {
     }
 
     #[inline]
-    fn serialize_newtype_struct<T>(self, _name: &'static str, value: &T) -> Result<Node<'static>, ParseError>
+    fn serialize_newtype_struct<T>(
+        self,
+        _name: &'static str,
+        value: &T,
+    ) -> Result<Node<'static>, ParseError>
     where
         T: ?Sized + Serialize,
     {
@@ -202,8 +216,14 @@ impl ser::Serializer for Serializer {
     where
         T: ?Sized + Serialize,
     {
-        let entries = vec![Entry { key: str_node(variant.to_owned()), value: tri!(to_node(value)) }];
-        Ok(node(Value::Object { entries, trailing: Cow::Borrowed("") }))
+        let entries = vec![Entry {
+            key: str_node(variant.to_owned()),
+            value: tri!(to_node(value)),
+        }];
+        Ok(node(Value::Object {
+            entries,
+            trailing: Cow::Borrowed(""),
+        }))
     }
 
     #[inline]
@@ -220,7 +240,9 @@ impl ser::Serializer for Serializer {
     }
 
     fn serialize_seq(self, len: Option<usize>) -> Result<Self::SerializeSeq, ParseError> {
-        Ok(SerializeVec { items: Vec::with_capacity(len.unwrap_or(0)) })
+        Ok(SerializeVec {
+            items: Vec::with_capacity(len.unwrap_or(0)),
+        })
     }
 
     fn serialize_tuple(self, len: usize) -> Result<Self::SerializeTuple, ParseError> {
@@ -242,14 +264,24 @@ impl ser::Serializer for Serializer {
         variant: &'static str,
         len: usize,
     ) -> Result<Self::SerializeTupleVariant, ParseError> {
-        Ok(SerializeTupleVariant { name: variant.to_owned(), items: Vec::with_capacity(len) })
+        Ok(SerializeTupleVariant {
+            name: variant.to_owned(),
+            items: Vec::with_capacity(len),
+        })
     }
 
     fn serialize_map(self, len: Option<usize>) -> Result<Self::SerializeMap, ParseError> {
-        Ok(SerializeMap { entries: Vec::with_capacity(len.unwrap_or(0)), next_key: None })
+        Ok(SerializeMap {
+            entries: Vec::with_capacity(len.unwrap_or(0)),
+            next_key: None,
+        })
     }
 
-    fn serialize_struct(self, _name: &'static str, len: usize) -> Result<Self::SerializeStruct, ParseError> {
+    fn serialize_struct(
+        self,
+        _name: &'static str,
+        len: usize,
+    ) -> Result<Self::SerializeStruct, ParseError> {
         self.serialize_map(Some(len))
     }
 
@@ -260,7 +292,10 @@ impl ser::Serializer for Serializer {
         variant: &'static str,
         _len: usize,
     ) -> Result<Self::SerializeStructVariant, ParseError> {
-        Ok(SerializeStructVariant { name: variant.to_owned(), entries: Vec::new() })
+        Ok(SerializeStructVariant {
+            name: variant.to_owned(),
+            entries: Vec::new(),
+        })
     }
 
     fn collect_str<T>(self, value: &T) -> Result<Node<'static>, ParseError>
@@ -303,7 +338,10 @@ impl ser::SerializeSeq for SerializeVec {
     }
 
     fn end(self) -> Result<Node<'static>, ParseError> {
-        Ok(node(Value::Array { items: self.items, trailing: Cow::Borrowed("") }))
+        Ok(node(Value::Array {
+            items: self.items,
+            trailing: Cow::Borrowed(""),
+        }))
     }
 }
 
@@ -354,9 +392,15 @@ impl ser::SerializeTupleVariant for SerializeTupleVariant {
     fn end(self) -> Result<Node<'static>, ParseError> {
         let entries = vec![Entry {
             key: str_node(self.name),
-            value: node(Value::Array { items: self.items, trailing: Cow::Borrowed("") }),
+            value: node(Value::Array {
+                items: self.items,
+                trailing: Cow::Borrowed(""),
+            }),
         }];
-        Ok(node(Value::Object { entries, trailing: Cow::Borrowed("") }))
+        Ok(node(Value::Object {
+            entries,
+            trailing: Cow::Borrowed(""),
+        }))
     }
 }
 
@@ -380,12 +424,18 @@ impl ser::SerializeMap for SerializeMap {
             .next_key
             .take()
             .expect("serialize_value called before serialize_key");
-        self.entries.push(Entry { key, value: tri!(to_node(value)) });
+        self.entries.push(Entry {
+            key,
+            value: tri!(to_node(value)),
+        });
         Ok(())
     }
 
     fn end(self) -> Result<Node<'static>, ParseError> {
-        Ok(node(Value::Object { entries: self.entries, trailing: Cow::Borrowed("") }))
+        Ok(node(Value::Object {
+            entries: self.entries,
+            trailing: Cow::Borrowed(""),
+        }))
     }
 }
 
@@ -413,25 +463,42 @@ impl ser::SerializeStructVariant for SerializeStructVariant {
     where
         T: ?Sized + Serialize,
     {
-        self.entries.push(Entry { key: str_node(key.to_owned()), value: tri!(to_node(value)) });
+        self.entries.push(Entry {
+            key: str_node(key.to_owned()),
+            value: tri!(to_node(value)),
+        });
         Ok(())
     }
 
     fn end(self) -> Result<Node<'static>, ParseError> {
         let entries = vec![Entry {
             key: str_node(self.name),
-            value: node(Value::Object { entries: self.entries, trailing: Cow::Borrowed("") }),
+            value: node(Value::Object {
+                entries: self.entries,
+                trailing: Cow::Borrowed(""),
+            }),
         }];
-        Ok(node(Value::Object { entries, trailing: Cow::Borrowed("") }))
+        Ok(node(Value::Object {
+            entries,
+            trailing: Cow::Borrowed(""),
+        }))
     }
 }
 
 fn key_must_be_a_string() -> ParseError {
-    ParseError { message: "key must be a string".into(), line: 0, column: 0 }
+    ParseError {
+        message: "key must be a string".into(),
+        line: 0,
+        column: 0,
+    }
 }
 
 fn float_key_must_be_finite() -> ParseError {
-    ParseError { message: "float key must be finite".into(), line: 0, column: 0 }
+    ParseError {
+        message: "float key must be finite".into(),
+        line: 0,
+        column: 0,
+    }
 }
 
 /// Serializes any `Serialize` value into a `String`, for use as an object
@@ -461,7 +528,11 @@ impl ser::Serializer for MapKeySerializer {
     }
 
     #[inline]
-    fn serialize_newtype_struct<T>(self, _name: &'static str, value: &T) -> Result<String, ParseError>
+    fn serialize_newtype_struct<T>(
+        self,
+        _name: &'static str,
+        value: &T,
+    ) -> Result<String, ParseError>
     where
         T: ?Sized + Serialize,
     {
@@ -606,7 +677,11 @@ impl ser::Serializer for MapKeySerializer {
         Err(key_must_be_a_string())
     }
 
-    fn serialize_struct(self, _name: &'static str, _len: usize) -> Result<Self::SerializeStruct, ParseError> {
+    fn serialize_struct(
+        self,
+        _name: &'static str,
+        _len: usize,
+    ) -> Result<Self::SerializeStruct, ParseError> {
         Err(key_must_be_a_string())
     }
 
@@ -631,6 +706,10 @@ impl ser::Serializer for MapKeySerializer {
 impl ser::Error for ParseError {
     #[cold]
     fn custom<T: Display>(msg: T) -> Self {
-        ParseError { message: msg.to_string(), line: 0, column: 0 }
+        ParseError {
+            message: msg.to_string(),
+            line: 0,
+            column: 0,
+        }
     }
 }

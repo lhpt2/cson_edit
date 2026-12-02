@@ -22,7 +22,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // A fixture file checked into examples/, not a temp string, so this
     // demonstrates a real file read. CARGO_MANIFEST_DIR anchors the path
     // to the crate root regardless of the process's current directory.
-    let input_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/sample_with_comments.csn");
+    let input_path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/sample_with_comments.csn");
     let source = fs::read_to_string(&input_path)?;
 
     let mut doc = parse(&source)?;
@@ -34,11 +35,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // to the array (push doesn't disturb any existing Node, so there's
     // nothing to overwrite for that one).
     let root = doc.root_mut().value_mut();
-    if let Some(port) = root.get_mut("server").and_then(|s| s.value_mut().get_mut("port")) {
+    if let Some(port) = root
+        .get_mut("server")
+        .and_then(|s| s.value_mut().get_mut("port"))
+    {
         port.set_value(Value::from_serialize(&9090i64)?);
     }
     if let Some(buttons) = root.get_mut("buttons") {
-        buttons.value_mut().push(cson_edit::Node::new(Value::from_serialize(&"shift")?)).expect("buttons is an array");
+        buttons
+            .value_mut()
+            .push(cson_edit::Node::new(Value::from_serialize(&"shift")?))
+            .expect("buttons is an array");
     }
 
     let output = doc.to_cson_string();

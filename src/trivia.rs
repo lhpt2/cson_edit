@@ -89,7 +89,11 @@ pub fn resolve<'a>(items: &[Item<'a>]) -> TriviaInfo {
         }
     }
 
-    TriviaInfo { prefixes, blank_line, had_newline }
+    TriviaInfo {
+        prefixes,
+        blank_line,
+        had_newline,
+    }
 }
 
 /// Whether `text` is valid `Node` prefix content: only whitespace and

@@ -1,5 +1,5 @@
-use super::*;
 use super::style;
+use super::*;
 use alloc::string::ToString;
 
 fn value_shape(node: &Node<'_>) -> alloc::string::String {
@@ -106,14 +106,28 @@ fn assert_invariants(src: &str) {
     let b = doc2.to_cson_string();
 
     // 1. Fixpoint from the first run on.
-    assert_eq!(a, b, "not a fixpoint for input:\n{}\n---a---\n{}\n---b---\n{}", src, a, b);
+    assert_eq!(
+        a, b,
+        "not a fixpoint for input:\n{}\n---a---\n{}\n---b---\n{}",
+        src, a, b
+    );
 
     // 2. Comments preserved (as a set -- the first run may relocate them).
     let doc0 = parse(src).expect("parse 0");
-    assert_eq!(all_comments(&doc2), all_comments(&doc0), "comments lost for input:\n{}", src);
+    assert_eq!(
+        all_comments(&doc2),
+        all_comments(&doc0),
+        "comments lost for input:\n{}",
+        src
+    );
 
     // 3. Values unchanged.
-    assert_eq!(value_shape(doc2.root()), value_shape(doc0.root()), "value changed for input:\n{}", src);
+    assert_eq!(
+        value_shape(doc2.root()),
+        value_shape(doc0.root()),
+        "value changed for input:\n{}",
+        src
+    );
 
     // 4. Style fixpoint: re-parsing the output must detect the same style
     // the writer used to produce it. Compared via the effective getters
@@ -121,7 +135,12 @@ fn assert_invariants(src: &str) {
     // original source never exercised (`None`) legitimately becomes
     // `Some(default)` once the writer has to commit to *something* to
     // render it -- that's not drift, it's the first observation.
-    assert_eq!(effective(doc2.style()), effective(doc1.style()), "style drifted for input:\n{}", src);
+    assert_eq!(
+        effective(doc2.style()),
+        effective(doc1.style()),
+        "style drifted for input:\n{}",
+        src
+    );
 }
 
 #[test]
@@ -447,9 +466,15 @@ fn object_insert_appends_without_deduping() {
 
 #[test]
 fn insert_and_push_reject_the_wrong_variant() {
-    let mut arr = Value::Array { items: alloc::vec::Vec::new(), trailing: Cow::Borrowed("") };
+    let mut arr = Value::Array {
+        items: alloc::vec::Vec::new(),
+        trailing: Cow::Borrowed(""),
+    };
     assert!(arr.insert("x", Node::new(Value::Null)).is_err());
-    let mut obj = Value::Object { entries: alloc::vec::Vec::new(), trailing: Cow::Borrowed("") };
+    let mut obj = Value::Object {
+        entries: alloc::vec::Vec::new(),
+        trailing: Cow::Borrowed(""),
+    };
     assert!(obj.push(Node::new(Value::Null)).is_err());
 }
 
@@ -530,7 +555,10 @@ fn array_push_and_get_index() {
         .push(Node::new(Value::from_serialize(&3i64).unwrap()))
         .unwrap();
     let root = doc.root().value();
-    assert_eq!(root.get_index(2).unwrap().value(), &Value::from_serialize(&3i64).unwrap());
+    assert_eq!(
+        root.get_index(2).unwrap().value(),
+        &Value::from_serialize(&3i64).unwrap()
+    );
     assert!(root.get_index(3).is_none());
 }
 
@@ -561,7 +589,12 @@ fn into_owned_keeps_style_and_stays_editable() {
     assert_eq!(owned.style().separator(), style::Separator::Equals);
 
     let mut owned = owned;
-    owned.root_mut().value_mut().get_mut("a").unwrap().set_value(Value::from_serialize(&9i64).unwrap());
+    owned
+        .root_mut()
+        .value_mut()
+        .get_mut("a")
+        .unwrap()
+        .set_value(Value::from_serialize(&9i64).unwrap());
     owned.root_mut().value_mut().remove("b").unwrap();
 
     let text = owned.to_cson_string();
@@ -593,7 +626,10 @@ fn removing_the_last_entry_of_a_bare_root_keeps_its_comment() {
     doc.root_mut().value_mut().remove("b").unwrap();
 
     let text = doc.to_cson_string();
-    assert!(text.contains("# about b"), "comment lost on write: {text:?}");
+    assert!(
+        text.contains("# about b"),
+        "comment lost on write: {text:?}"
+    );
     assert_eq!(all_comments(&parse(&text).unwrap()), all_comments(&doc));
     // still a fixpoint
     assert_eq!(parse(&text).unwrap().to_cson_string(), text);
@@ -635,7 +671,9 @@ fn set_bare_root_refuses_a_non_object_root() {
     assert_eq!(doc.to_cson_string(), "[\n  1,\n  2\n]\n");
 
     let mut scalar = parse("{\"a\": 1}").unwrap();
-    scalar.root_mut().set_value(Value::from_serialize(&7i64).unwrap());
+    scalar
+        .root_mut()
+        .set_value(Value::from_serialize(&7i64).unwrap());
     assert!(scalar.set_bare_root(true).is_err());
 }
 
@@ -647,7 +685,11 @@ fn set_bare_root_keeps_comments_and_stays_a_fixpoint() {
     let a = doc.to_cson_string();
     assert!(a.contains("# about a"));
     assert!(a.contains("# inline"));
-    assert_eq!(parse(&a).unwrap().to_cson_string(), a, "invariant 1: fixpoint");
+    assert_eq!(
+        parse(&a).unwrap().to_cson_string(),
+        a,
+        "invariant 1: fixpoint"
+    );
     assert_eq!(all_comments(&parse(&a).unwrap()), all_comments(&doc));
 }
 
@@ -657,16 +699,28 @@ fn numeric_eq_compares_integers_exactly_not_through_f64() {
     // the same f64. merge_from asks numeric_eq whether a value changed,
     // so comparing through f64 silently dropped edits to big integers --
     // in the one crate whose Number keeps raw text to avoid exactly that.
-    let a = Number { raw: "9007199254740993".into() };
-    let b = Number { raw: "9007199254740992".into() };
+    let a = Number {
+        raw: "9007199254740993".into(),
+    };
+    let b = Number {
+        raw: "9007199254740992".into(),
+    };
     assert_eq!(a.raw.parse::<f64>().unwrap(), b.raw.parse::<f64>().unwrap());
     assert!(!a.numeric_eq(&b));
 
-    assert!(Number { raw: "-9007199254740993".into() }
-        .numeric_eq(&Number { raw: "-9007199254740993".into() }));
+    assert!(Number {
+        raw: "-9007199254740993".into()
+    }
+    .numeric_eq(&Number {
+        raw: "-9007199254740993".into()
+    }));
     // u64 beyond i64 still compares exactly (i128 covers both ranges)
-    assert!(!Number { raw: "18446744073709551615".into() }
-        .numeric_eq(&Number { raw: "18446744073709551614".into() }));
+    assert!(!Number {
+        raw: "18446744073709551615".into()
+    }
+    .numeric_eq(&Number {
+        raw: "18446744073709551614".into()
+    }));
 
     // and the formatting-insensitive cases still hold
     assert!(Number { raw: "1.50".into() }.numeric_eq(&Number { raw: "1.5".into() }));
@@ -716,13 +770,26 @@ fn scalar_accessors_read_values_without_matching_variants() {
     assert!(!v("s").is_null());
 
     // and they chain, which is the point
-    assert_eq!(root.get("o").unwrap().value().get("k").unwrap().value().as_i64(), Some(1));
+    assert_eq!(
+        root.get("o")
+            .unwrap()
+            .value()
+            .get("k")
+            .unwrap()
+            .value()
+            .as_i64(),
+        Some(1)
+    );
 }
 
 #[test]
 fn edit_errors_carry_no_position_and_say_so() {
     let mut doc = parse("a: 1").unwrap();
-    let err = doc.root_mut().value_mut().push(Node::new(Value::Null)).unwrap_err();
+    let err = doc
+        .root_mut()
+        .value_mut()
+        .push(Node::new(Value::Null))
+        .unwrap_err();
     assert_eq!(err.line(), 0, "an edit error has no place in a file");
     assert_eq!(err.column(), 0);
     assert!(err.message().contains("array"));
@@ -762,13 +829,21 @@ fn a_conforming_document_validates() {
 fn a_key_repeated_three_times_is_reported_once() {
     let (doc, _) = parse_lenient("a: 1\na: 2\na: 3\n").unwrap();
     assert_eq!(doc.duplicate_keys(), ["a"]);
-    assert!(doc.validate().unwrap_err().message().contains("duplicate key `a`"));
+    assert!(doc
+        .validate()
+        .unwrap_err()
+        .message()
+        .contains("duplicate key `a`"));
 }
 
 #[test]
 fn the_same_key_in_sibling_objects_is_not_a_duplicate() {
     let doc = parse("one: { k: 1 }\ntwo: { k: 2 }\n").unwrap();
-    assert!(doc.duplicate_keys().is_empty(), "got {:?}", doc.duplicate_keys());
+    assert!(
+        doc.duplicate_keys().is_empty(),
+        "got {:?}",
+        doc.duplicate_keys()
+    );
 }
 
 #[test]
@@ -820,7 +895,11 @@ fn a_map_target_takes_the_last_duplicate_like_the_tree_does() {
         doc.deserialize().unwrap();
 
     assert_eq!(from_tree, Some("b"));
-    assert_eq!(as_map.get("host").map(|s| s.as_str()), Some("b"), "map must agree with the tree");
+    assert_eq!(
+        as_map.get("host").map(|s| s.as_str()),
+        Some("b"),
+        "map must agree with the tree"
+    );
 }
 
 #[test]
@@ -847,4 +926,18 @@ fn deduplicating_a_map_target_does_not_disturb_ordinary_documents() {
     let empty = parse("{}").unwrap();
     let m: alloc::collections::BTreeMap<alloc::string::String, i64> = empty.deserialize().unwrap();
     assert!(m.is_empty());
+}
+
+#[test]
+fn a_key_starting_with_a_bom_is_quoted_so_it_survives_a_rewrite() {
+    // Found by fuzzing: U+FEFF is a valid id-start, so `\u{FEFF}a = 1` is
+    // a legal bare key -- but written back at the start of a bare-root
+    // document it was re-read as a BOM and the key changed.
+    let doc = parse("{\u{FEFF}a: 1}").unwrap();
+    let mut doc = doc;
+    doc.set_bare_root(true).unwrap();
+    let first = doc.to_cson_string();
+    let again = parse(&first).unwrap();
+    assert_eq!(again.to_cson_string(), first);
+    assert!(again.root().value().get("\u{FEFF}a").is_some());
 }

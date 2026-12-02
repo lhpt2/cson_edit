@@ -111,7 +111,13 @@ fn write_value(out: &mut String, node: &Node<'_>, depth: usize, style: &Style) {
     }
 }
 
-fn write_object(out: &mut String, entries: &[Entry<'_>], trailing: &str, depth: usize, style: &Style) {
+fn write_object(
+    out: &mut String,
+    entries: &[Entry<'_>],
+    trailing: &str,
+    depth: usize,
+    style: &Style,
+) {
     out.push('{');
     if entries.is_empty() && trailing.trim().is_empty() {
         out.push('}');
@@ -121,7 +127,13 @@ fn write_object(out: &mut String, entries: &[Entry<'_>], trailing: &str, depth: 
     out.push('}');
 }
 
-fn write_object_entries(out: &mut String, entries: &[Entry<'_>], trailing: &str, depth: usize, style: &Style) {
+fn write_object_entries(
+    out: &mut String,
+    entries: &[Entry<'_>],
+    trailing: &str,
+    depth: usize,
+    style: &Style,
+) {
     write_entries(out, entries, depth + 1, style);
     write_break(out, trailing, depth, style);
 }
@@ -233,6 +245,11 @@ fn write_quoted(out: &mut String, text: &str, quote: Quote) {
 fn is_valid_bare(text: &str) -> bool {
     let mut chars = text.chars();
     match chars.next() {
+        // U+FEFF is a legal id-start in the grammar, but a bare key
+        // beginning with it would sit at the very start of a bare-root
+        // document, where the parser reads it as a byte-order mark and
+        // drops it -- changing the key. Quoting avoids that.
+        Some('\u{FEFF}') => false,
         Some(c) if super::lexer::is_id_start(c) => chars.all(super::lexer::is_id_end),
         _ => false,
     }

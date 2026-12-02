@@ -87,31 +87,73 @@ pub fn lex(input: &str) -> ParseResult<Vec<Item<'_>>> {
                 items.push(Item::Comment(&input[start..i]));
             }
             b'{' => {
-                items.push(Item::Real(RealTok::LBrace, Span { start: i, end: i + 1 }));
+                items.push(Item::Real(
+                    RealTok::LBrace,
+                    Span {
+                        start: i,
+                        end: i + 1,
+                    },
+                ));
                 i += 1;
             }
             b'}' => {
-                items.push(Item::Real(RealTok::RBrace, Span { start: i, end: i + 1 }));
+                items.push(Item::Real(
+                    RealTok::RBrace,
+                    Span {
+                        start: i,
+                        end: i + 1,
+                    },
+                ));
                 i += 1;
             }
             b'[' => {
-                items.push(Item::Real(RealTok::LBracket, Span { start: i, end: i + 1 }));
+                items.push(Item::Real(
+                    RealTok::LBracket,
+                    Span {
+                        start: i,
+                        end: i + 1,
+                    },
+                ));
                 i += 1;
             }
             b']' => {
-                items.push(Item::Real(RealTok::RBracket, Span { start: i, end: i + 1 }));
+                items.push(Item::Real(
+                    RealTok::RBracket,
+                    Span {
+                        start: i,
+                        end: i + 1,
+                    },
+                ));
                 i += 1;
             }
             b':' => {
-                items.push(Item::Real(RealTok::Colon, Span { start: i, end: i + 1 }));
+                items.push(Item::Real(
+                    RealTok::Colon,
+                    Span {
+                        start: i,
+                        end: i + 1,
+                    },
+                ));
                 i += 1;
             }
             b'=' => {
-                items.push(Item::Real(RealTok::Equals, Span { start: i, end: i + 1 }));
+                items.push(Item::Real(
+                    RealTok::Equals,
+                    Span {
+                        start: i,
+                        end: i + 1,
+                    },
+                ));
                 i += 1;
             }
             b',' => {
-                items.push(Item::Real(RealTok::Comma, Span { start: i, end: i + 1 }));
+                items.push(Item::Real(
+                    RealTok::Comma,
+                    Span {
+                        start: i,
+                        end: i + 1,
+                    },
+                ));
                 i += 1;
             }
             b'|' => {
@@ -127,12 +169,18 @@ pub fn lex(input: &str) -> ParseResult<Vec<Item<'_>>> {
             }
             b'"' => {
                 let (s, end) = tri!(lex_string(input, i, b'"'));
-                items.push(Item::Real(RealTok::Str(s, QuoteKind::Double), Span { start: i, end }));
+                items.push(Item::Real(
+                    RealTok::Str(s, QuoteKind::Double),
+                    Span { start: i, end },
+                ));
                 i = end;
             }
             b'\'' => {
                 let (s, end) = tri!(lex_string(input, i, b'\''));
-                items.push(Item::Real(RealTok::Str(s, QuoteKind::Single), Span { start: i, end }));
+                items.push(Item::Real(
+                    RealTok::Str(s, QuoteKind::Single),
+                    Span { start: i, end },
+                ));
                 i = end;
             }
             b'-' | b'0'..=b'9' => {
@@ -155,7 +203,11 @@ pub fn lex(input: &str) -> ParseResult<Vec<Item<'_>>> {
                     items.push(Item::Real(RealTok::Bare(text), Span { start: i, end }));
                     i = end;
                 } else {
-                    return Err(err_at(input, i, alloc::format!("unexpected character {:?}", ch)));
+                    return Err(err_at(
+                        input,
+                        i,
+                        alloc::format!("unexpected character {:?}", ch),
+                    ));
                 }
             }
         }
@@ -188,7 +240,11 @@ fn lex_number(input: &str, start: usize) -> ParseResult<(&str, usize)> {
         // "01" is invalid: a leading zero may not be followed by another
         // digit (matches scan_integer's `b'0'` arm in de.rs).
         if matches!(bytes.get(i), Some(b'0'..=b'9')) {
-            return Err(err_at(input, i, "a leading zero must not be followed by another digit".into()));
+            return Err(err_at(
+                input,
+                i,
+                "a leading zero must not be followed by another digit".into(),
+            ));
         }
     } else if matches!(bytes.get(i), Some(b'1'..=b'9')) {
         i += 1;
@@ -201,7 +257,11 @@ fn lex_number(input: &str, start: usize) -> ParseResult<(&str, usize)> {
     if bytes.get(i) == Some(&b'.') {
         let mut j = i + 1;
         if !matches!(bytes.get(j), Some(b'0'..=b'9')) {
-            return Err(err_at(input, i, "expected digit after decimal point".into()));
+            return Err(err_at(
+                input,
+                i,
+                "expected digit after decimal point".into(),
+            ));
         }
         while matches!(bytes.get(j), Some(b'0'..=b'9')) {
             j += 1;
@@ -374,7 +434,13 @@ fn unescape(raw: &str, full_input: &str, raw_offset: usize) -> ParseResult<Strin
 fn read_hex4(raw: &str, at: usize, full_input: &str, err_pos: usize) -> ParseResult<u32> {
     let slice = match raw.as_bytes().get(at..at + 4) {
         Some(s) => s,
-        None => return Err(err_at(full_input, err_pos, "truncated unicode escape".into())),
+        None => {
+            return Err(err_at(
+                full_input,
+                err_pos,
+                "truncated unicode escape".into(),
+            ))
+        }
     };
     let s = match core::str::from_utf8(slice) {
         Ok(s) => s,
@@ -395,7 +461,11 @@ fn err_at(input: &str, byte_pos: usize, message: String) -> ParseError {
             col += 1;
         }
     }
-    ParseError { message, line, column: col }
+    ParseError {
+        message,
+        line,
+        column: col,
+    }
 }
 
 pub(crate) fn error_at(input: &str, byte_pos: usize, message: String) -> ParseError {
