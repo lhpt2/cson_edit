@@ -19,7 +19,7 @@
 //! independent of `serde_json`.
 //!
 //! It is intentionally independent from `serde`: `Deserializer`/
-//! `Serializer` (Schicht 2/3, in `de.rs`/`ser.rs`) are built on top of
+//! `Serializer` (layers 2/3, in `de.rs`/`ser.rs`) are built on top of
 //! this tree, not the other way around, because comments have nowhere to
 //! live inside a `serde::Deserializer`'s pull-based interface. `de.rs`'s
 //! doc comment goes into this in more detail.
@@ -28,7 +28,7 @@
 //! it diffs a freshly `Serialize`d tree against this document and
 //! rewrites only the values that actually changed, so a typed edit
 //! (`deserialize` → mutate → `merge_from`) keeps every comment. See
-//! `merge.rs`, and `ser.rs`'s doc comment for why Schicht 2 + 3 don't
+//! `merge.rs`, and `ser.rs`'s doc comment for why layers 2 + 3 don't
 //! add up to that on their own.
 //!
 //! # Example
@@ -73,11 +73,11 @@
 //! let doc = parse("name = \"svc\"  # prod\nport = 8080\n")?;
 //! println!("{}", doc);
 //!
-//! // Typed read (Schicht 2) -- the Document you read from still has its
+//! // Typed read (layer 2) -- the Document you read from still has its
 //! // comments; the struct itself, like any plain Rust struct, does not:
 //! let cfg: Config = doc.deserialize()?;
 //!
-//! // Typed write (Schicht 3) -- builds a *fresh* tree, no comments,
+//! // Typed write (layer 3) -- builds a *fresh* tree, no comments,
 //! // default Style, since there's no source layout to take one from:
 //! let fresh = Document::from_serialize(&cfg)?;
 //! println!("{}", fresh.to_cson_string());
@@ -716,7 +716,7 @@ impl<'a> Value<'a> {
 }
 
 impl Value<'static> {
-    /// Builds a value from any `Serialize` type, via the same Schicht 3
+    /// Builds a value from any `Serialize` type, via the same layer 3
     /// machinery [`crate::to_node`]/[`Document::from_serialize`] use.
     ///
     /// This is the recommended way to build a replacement
@@ -943,7 +943,7 @@ impl<'a> Document<'a> {
         }
     }
 
-    /// Schicht 2: deserialize the root node into a typed Rust value,
+    /// Layer 2: deserialize the root node into a typed Rust value,
     /// without going through `T`'s usual text round trip. The document
     /// is left untouched (and keeps its comments), so the typed value
     /// can be edited and written back with [`Document::merge_from`].
@@ -1036,7 +1036,7 @@ impl<'a> Document<'a> {
 }
 
 impl Document<'static> {
-    /// Schicht 3: serialize a typed Rust value into a fresh `Document`
+    /// Layer 3: serialize a typed Rust value into a fresh `Document`
     /// (default `Style`, no comments -- there is no source layout to
     /// take one from). See `ser.rs`.
     pub fn from_serialize<T>(value: &T) -> ParseResult<Self>
@@ -1119,7 +1119,7 @@ impl<'a> Document<'a> {
 // ---------------------------------------------------------------------
 // The conventional top-level API a serde data-format crate is expected
 // to have (`from_str`/`to_string`/`from_reader`/`to_writer`, matching
-// serde_json/serde_yaml/toml naming), layered on top of Schicht 1 + 2/3
+// serde_json/serde_yaml/toml naming), layered on top of layers 1 + 2/3
 // above. `T` here must be fully owned (`DeserializeOwned`, i.e. `for<'de>
 // Deserialize<'de>`): the `Document` these functions parse into is a
 // local temporary that doesn't outlive the call, so a `T` borrowing

@@ -36,6 +36,11 @@ uses one in that position, so this crate rejects it:
 |foo = 1        # error: expected an object key
 ```
 
+This concerns only the *key* position. The same characters are perfectly
+valid as string *content*: `a: |foo = 1` is the key `a` with the value
+`"foo = 1"`, and a line starting with `|` right after a verbatim value
+continues that value instead of starting a new entry.
+
 ## Constraints
 
 ### Duplicate keys: enforced, with a door

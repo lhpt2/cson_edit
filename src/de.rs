@@ -1,4 +1,4 @@
-//! Schicht 2: `impl serde::Deserializer for &Node`.
+//! Layer 2: `impl serde::Deserializer for &Node`.
 //!
 //! This lets a typed Rust value be read out of a parsed [`super::Document`]
 //! while the `Document` itself stays intact -- unlike a plain

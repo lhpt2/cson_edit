@@ -509,7 +509,7 @@ does.
 
 * `README.md` — architecture, the trivia model, the four round-trip
   invariants, `Style`'s first-match detection rules, and exactly what
-  Schicht 2/3 do and don't give you.
+  layers 2/3 do and don't give you.
 * `examples/` — the four programs this guide walks through, plus their
   inline comments cover a few details (e.g. `CsonStr`/`Number`'s raw
   literal storage) this guide doesn't repeat.

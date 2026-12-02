@@ -1,4 +1,4 @@
-//! Schicht 3: `impl serde::Serializer with Ok = Node`.
+//! Layer 3: `impl serde::Serializer with Ok = Node`.
 //!
 //! Mirrors `serde_json::value::ser`'s `Serializer { type Ok = Value; .. }`
 //! closely on purpose, producing a fresh [`Node`]`<'static>` tree instead

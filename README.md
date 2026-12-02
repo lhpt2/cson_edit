@@ -280,7 +280,7 @@ uniformly by the writer, never stored per node.
 ## Editing: `get`/`insert`/`remove`
 
 Changing an existing value is `get_mut` + `Node::set_value` (see
-"Schicht 2 and 3" (the serde layers) in `docs/ARCHITECTURE.md` for why it's not
+"Layers 2 and 3" (the serde layers) in `docs/ARCHITECTURE.md` for why it's not
 `Node::value_mut()` alone that
 matters, but *only* replacing `value` and never the whole `Node`).
 Adding or deleting an entry is `Value::insert`/`push` and

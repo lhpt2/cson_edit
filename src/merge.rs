@@ -2,7 +2,7 @@
 //! an existing, comment-carrying one, so a typed edit only rewrites the
 //! values that actually changed.
 //!
-//! This is the piece Schicht 2 + Schicht 3 don't add up to on their own.
+//! This is the piece layer 2 + layer 3 don't add up to on their own.
 //! `doc.deserialize::<T>()` reads a document into `T`; `to_node(&t)`
 //! builds a tree back out of it -- but that tree is brand new and has no
 //! comments, so substituting it for `doc`'s root would silently throw

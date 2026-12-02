@@ -23,12 +23,12 @@ src/
                 latching Style along the way
   style.rs      the Style struct and its first-match setters/getters
   writer.rs     Document + Style -> text
-  de.rs         Schicht 2: impl serde::Deserializer for &Node
-  ser.rs        Schicht 3: impl serde::Serializer with Ok = Node
+  de.rs         Layer 2: impl serde::Deserializer for &Node
+  ser.rs        Layer 3: impl serde::Serializer with Ok = Node
   merge.rs      Document::merge_from: diff a fresh Serialize'd tree
                 against an existing, comment-carrying one
-  tests.rs      Schicht 1 round-trip invariant tests (#[cfg(test)])
-  serde_tests.rs Schicht 2/3 tests (#[cfg(test)])
+  tests.rs      Layer 1 round-trip invariant tests (#[cfg(test)])
+  serde_tests.rs Layers 2/3 tests (#[cfg(test)])
 ```
 
 
@@ -117,7 +117,7 @@ documents a case that used to fail before this rule was added).
    `Some(default)` the moment the writer has to render *something* for
    it; that's the first observation of that dimension, not drift.
 
-44 tests currently exercise this and the Schicht 2/3 layer: comment
+The test suite exercises this and the serde layers (2/3): comment
 placement (before/after values, at EOF, inside empty containers, blank
 lines between comment paragraphs), the line-anchor rule specifically
 (trailing comments, closer-line comments, multiple closers on one line),
@@ -147,7 +147,7 @@ self-contained forks even before the extraction (for reasons specific to
 each, worth reading in `lexer.rs`'s doc comments if you're touching
 either) — the double-quoted path is the one thing that changed shape here.
 
-## Schicht 2 and 3
+## Layers 2 and 3
 
 `de.rs` and `ser.rs` mirror the shape of `serde_json::value`'s own
 `impl<'de> Deserializer<'de> for &'de Value` / `Serializer { type Ok =
@@ -166,13 +166,13 @@ very large documents.
 Two entry points, added on `Document`:
 
 ```rust,ignore
-// Schicht 2: read a parsed (and possibly hand-edited) document into a
+// Layer 2: read a parsed (and possibly hand-edited) document into a
 // typed value, without going through any intermediate loosely-typed
 // value.
 let doc = cson_edit::parse(&text)?;
 let cfg: Config = doc.deserialize()?;
 
-// Schicht 3: the reverse -- build a fresh Document straight from a
+// Layer 3: the reverse -- build a fresh Document straight from a
 // typed value (default Style, no comments -- there's no source to take
 // either from).
 let doc = cson_edit::Document::from_serialize(&cfg)?;
@@ -195,15 +195,15 @@ DeserializeOwned` on the read side (no zero-copy `&str` fields) -- the
 intermediate `Document` is a local temporary in these wrappers, unlike
 when you call `parse` yourself and keep it alive.
 
-### What Schicht 2/3 do and don't give you
+### What layers 2/3 do and don't give you
 
-They give you: reading a `Document` straight into `T` (Schicht 2), and
-building a fresh `Document` straight from a `T` (Schicht 3) — both
+They give you: reading a `Document` straight into `T` (layer 2), and
+building a fresh `Document` straight from a `T` (layer 3) — both
 without detouring through any intermediate loosely-typed value. What
 they do **not** give you, on their own, is the typed *edit* path.
 Concretely: if you `doc.deserialize::<Config>()`, mutate one field of
 `cfg`, and want to write the change back into `doc` — keeping every
-comment and every *other* field's exact source formatting — Schicht 2/3
+comment and every *other* field's exact source formatting — layers 2/3
 alone don't get you there. `Document::from_serialize(&cfg)` builds a
 **brand new** tree with **no** comments and a **freshly defaulted**
 `Style`; substituting it for `doc.root` would silently discard every

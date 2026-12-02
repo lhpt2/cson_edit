@@ -177,13 +177,13 @@ fn trailing_comment_moves_to_line_start() {
 
 #[test]
 fn closer_line_comment_anchors_to_opener_line() {
-    let src = "things: [\n  1,\n  2\n]  # die Liste\n";
+    let src = "things: [\n  1,\n  2\n]  # the list\n";
     assert_invariants(src);
     let doc = parse(src).unwrap();
     // the comment must end up as the prefix of the `things` key, not
     // inside the array.
     if let Value::Object { entries, .. } = &doc.root().value {
-        assert!(entries[0].key().prefix().contains("die Liste"));
+        assert!(entries[0].key().prefix().contains("the list"));
     } else {
         panic!("expected object root");
     }

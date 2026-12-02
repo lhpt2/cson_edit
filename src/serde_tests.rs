@@ -1,4 +1,4 @@
-//! Schicht 2 (`impl Deserializer for &Node`) and Schicht 3
+//! Layer 2 (`impl Deserializer for &Node`) and layer 3
 //! (`impl Serializer with Ok = Node`) round-trip tests.
 
 use super::*;
@@ -142,7 +142,7 @@ fn from_serialize_then_write_then_reparse_round_trips_the_value() {
     assert_eq!(cfg, cfg2);
 
     // Writing again from the reparsed document must be a fixpoint, same
-    // as the plain Schicht-1 invariant.
+    // as the plain layer-1 invariant.
     let text2 = reparsed.to_cson_string();
     assert_eq!(text, text2);
 }

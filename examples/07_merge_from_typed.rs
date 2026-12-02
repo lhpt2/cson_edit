@@ -54,7 +54,7 @@ gain: 1.50
 
     let mut doc = parse(source)?;
 
-    // Read it into your own type (Schicht 2). The Document stays alive
+    // Read it into your own type (layer 2). The Document stays alive
     // and still holds every comment -- `cfg` is just a plain struct.
     let mut cfg: Config = doc.deserialize()?;
     println!("read: {cfg:?}\n");
