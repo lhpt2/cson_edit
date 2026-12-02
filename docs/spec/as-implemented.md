@@ -62,12 +62,19 @@ built up mid-edit is allowed to be temporarily invalid;
 `Document::validate` and `Document::duplicate_keys` are how you ask
 whether it still is.
 
-For such a document, the things to know: lookups resolve the **first**
-match -- `Value::get`, `get_mut` and `remove` all act on it, and
-`Document::merge_from` merges into it and leaves later duplicates
-untouched -- and writing it back out reproduces both entries, comment
-included. Deserializing it into a struct fails with `duplicate field`;
-into a map, the later entry wins silently.
+For such a document, one rule covers every path that produces a value:
+**the first entry for a key wins.** `Value::get`, `get_mut` and `remove`
+act on it, `Document::merge_from` merges into it and leaves later
+duplicates untouched, and deserializing into a *map* takes it too.
+Writing the document back out still reproduces both entries, comment
+included -- nothing is dropped from the tree itself.
+
+The one exception is deliberate: deserializing into a **struct** fails
+with `duplicate field` rather than picking. A struct names its fields,
+so a repeated one is unambiguously a mistake and worth an error; a map
+is a bag of whatever the document holds. Note that no path can *warn* --
+`serde` lets a deserializer yield a value or fail, nothing in between --
+which is why `parse_lenient` hands the duplicates back at the door.
 
 ## Leniency and limits
 

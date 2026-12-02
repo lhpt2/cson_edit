@@ -26,6 +26,7 @@
 use super::{Entry, Node, Number, ParseError, Value};
 use alloc::borrow::Cow;
 use alloc::string::ToString;
+use alloc::vec::Vec;
 use core::fmt;
 use serde::de::{
     self, Deserialize, DeserializeSeed, EnumAccess, Expected, IntoDeserializer, MapAccess,
@@ -300,7 +301,7 @@ impl<'a, 'de> serde::Deserializer<'de> for &'de Node<'a> {
         V: Visitor<'de>,
     {
         match &self.value {
-            Value::Object { entries, .. } => visit_object(entries, visitor),
+            Value::Object { entries, .. } => visit_object_first_wins(entries, visitor),
             _ => Err(self.invalid_type(&visitor)),
         }
     }
@@ -350,15 +351,55 @@ where
     }
 }
 
-fn visit_object<'de, V>(entries: &'de [Entry<'_>], visitor: V) -> Result<V::Value, ParseError>
+fn visit_object<'de, V>(entries: &'de [Entry<'de>], visitor: V) -> Result<V::Value, ParseError>
 where
     V: Visitor<'de>,
 {
-    let len = entries.len();
-    let mut deserializer = MapRefDeserializer { iter: entries.iter(), value: None };
+    visit_entries(entries.len(), entries.iter(), visitor)
+}
+
+/// Like [`visit_object`], but hands the visitor only the *first* entry
+/// for each key.
+///
+/// Used for map targets only. A struct target keeps seeing every entry,
+/// so `serde`'s derived code still raises `duplicate field` -- a struct
+/// names its fields, so a repeated one is unambiguously a mistake and
+/// deserves the error. A map is a bag of whatever the document holds,
+/// and taking the first keeps it agreeing with `Value::get` and the rest
+/// of the tree API instead of contradicting them.
+///
+/// Only documents from `parse_lenient` can reach here with a duplicate
+/// at all -- `parse` refuses them -- and `parse_lenient` has already
+/// handed the caller the list, which is the only notice serde's
+/// interface leaves room for: a `MapAccess` can yield a value or fail,
+/// never warn.
+fn visit_object_first_wins<'de, V>(
+    entries: &'de [Entry<'de>],
+    visitor: V,
+) -> Result<V::Value, ParseError>
+where
+    V: Visitor<'de>,
+{
+    let mut first: Vec<&'de Entry<'de>> = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let key = entry.key_str();
+        // A non-string key cannot be compared, and cannot occur in a
+        // parsed document; keep it rather than silently dropping it.
+        if key.is_none() || !first.iter().any(|kept| kept.key_str() == key) {
+            first.push(entry);
+        }
+    }
+    visit_entries(first.len(), first.into_iter(), visitor)
+}
+
+fn visit_entries<'de, I, V>(len: usize, iter: I, visitor: V) -> Result<V::Value, ParseError>
+where
+    I: ExactSizeIterator<Item = &'de Entry<'de>>,
+    V: Visitor<'de>,
+{
+    let mut deserializer = MapRefDeserializer { iter, value: None };
     let map = tri!(visitor.visit_map(&mut deserializer));
-    let remaining = deserializer.iter.len();
-    if remaining == 0 {
+    if deserializer.iter.len() == 0 {
         Ok(map)
     } else {
         Err(de::Error::invalid_length(len, &"fewer elements in map"))
@@ -390,12 +431,15 @@ impl<'de> SeqAccess<'de> for SeqRefDeserializer<'de> {
     }
 }
 
-struct MapRefDeserializer<'de> {
-    iter: core::slice::Iter<'de, Entry<'de>>,
+struct MapRefDeserializer<'de, I> {
+    iter: I,
     value: Option<&'de Node<'de>>,
 }
 
-impl<'de> MapAccess<'de> for MapRefDeserializer<'de> {
+impl<'de, I> MapAccess<'de> for MapRefDeserializer<'de, I>
+where
+    I: ExactSizeIterator<Item = &'de Entry<'de>>,
+{
     type Error = ParseError;
 
     fn next_key_seed<T>(&mut self, seed: T) -> Result<Option<T::Value>, ParseError>

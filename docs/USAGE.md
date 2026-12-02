@@ -485,9 +485,15 @@ assert_eq!(doc.root().value().as_object().map(|o| o.len()), Some(3));
 
 `Value::insert` appends without checking too, since a tree mid-edit may
 be temporarily invalid. `doc.validate()` and `doc.duplicate_keys()` ask
-whether it still is — worth doing before deserializing into a *map*,
-which would let a later entry overwrite an earlier one silently. (Into
-a struct it would fail loudly, with `duplicate field`.)
+whether it still is.
+
+For such a document, every path that yields a value takes the **first**
+entry for a key: `get`, `get_mut`, `remove`, `merge_from`, and
+deserializing into a map. Deserializing into a *struct* is the
+exception and fails with `duplicate field` — a struct names its fields,
+so a repeated one is a mistake rather than something to pick from. No
+path can merely warn: `serde` lets a deserializer return a value or
+fail, nothing else, which is why `parse_lenient` reports at the door.
 
 ## Error handling
 

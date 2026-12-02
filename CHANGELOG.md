@@ -69,7 +69,10 @@ Notation](https://github.com/lifthrasiir/cson), a strict superset of JSON
   **`Document::validate`** and **`Document::duplicate_keys`** ask the
   same question of a document already in hand -- one parsed leniently,
   or a tree built up through `Value::insert`, which appends without
-  checking.
+  checking. Where a duplicate does exist, every path that produces a
+  value takes the **first** entry for that key -- tree lookups,
+  `merge_from`, and deserializing into a map alike -- while
+  deserializing into a struct fails with `duplicate field`.
 - Eight runnable examples, a task-oriented guide in `docs/USAGE.md`, and
   a design document in `docs/ARCHITECTURE.md`.
 

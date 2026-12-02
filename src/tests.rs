@@ -806,3 +806,46 @@ fn parse_lenient_accepts_a_conforming_document_with_an_empty_report() {
     // and it is an ordinary document otherwise
     assert_eq!(doc.to_cson_string(), "a: 1\nb: 2\n");
 }
+
+#[test]
+fn a_map_target_takes_the_first_duplicate_like_the_tree_does() {
+    // The tree and a map target used to disagree on the same document:
+    // get() gave the first, deserializing into a map gave the last. Only
+    // parse_lenient can produce such a document now, and it hands the
+    // duplicates back -- but the two paths should still agree.
+    let (doc, reported) = parse_lenient("host: \"a\"\nhost: \"b\"\n").unwrap();
+    assert_eq!(reported, ["host"]);
+
+    let from_tree = doc.root().value().get("host").unwrap().value().as_str();
+    let as_map: alloc::collections::BTreeMap<alloc::string::String, alloc::string::String> =
+        doc.deserialize().unwrap();
+
+    assert_eq!(from_tree, Some("a"));
+    assert_eq!(as_map.get("host").map(|s| s.as_str()), Some("a"), "map must agree with the tree");
+}
+
+#[test]
+fn a_struct_target_still_refuses_a_duplicate() {
+    // Deliberately not first-wins: a struct names its fields, so a
+    // repeated one is a mistake worth an error rather than a silent pick.
+    #[derive(Debug, serde::Deserialize)]
+    struct H {
+        #[allow(dead_code)]
+        host: alloc::string::String,
+    }
+    let (doc, _) = parse_lenient("host: \"a\"\nhost: \"b\"\n").unwrap();
+    let err = doc.deserialize::<H>().unwrap_err();
+    assert!(err.message().contains("duplicate field"), "got {err}");
+}
+
+#[test]
+fn deduplicating_a_map_target_does_not_disturb_ordinary_documents() {
+    let doc = parse("b: 2\na: 1\nc: 3\n").unwrap();
+    let map: alloc::collections::BTreeMap<alloc::string::String, i64> = doc.deserialize().unwrap();
+    assert_eq!(map.len(), 3);
+    assert_eq!(map.get("a"), Some(&1));
+    // and a map with a non-string key cannot occur, but an empty object must still work
+    let empty = parse("{}").unwrap();
+    let m: alloc::collections::BTreeMap<alloc::string::String, i64> = empty.deserialize().unwrap();
+    assert!(m.is_empty());
+}

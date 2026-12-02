@@ -819,9 +819,10 @@ impl<'a> Document<'a> {
     ///
     /// Deserializing into a struct would also catch a duplicate, since
     /// `serde`'s derived implementations fail with `duplicate field`.
-    /// Deserializing into a *map* would not: a later entry overwrites
-    /// an earlier one silently. That is the case this method is for
-    /// when a hand-built or leniently parsed document is involved.
+    /// Deserializing into a *map* would not: it takes the first entry
+    /// for each key, agreeing with [`Value::get`] but telling you
+    /// nothing, since `serde` gives a deserializer no way to warn.
+    /// Asking here is how you find out.
     pub fn duplicate_keys(&self) -> Vec<String> {
         fn walk(node: &Node<'_>, path: &str, out: &mut Vec<String>) {
             match &node.value {
