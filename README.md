@@ -1,7 +1,18 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lhpt2/cson_edit/main/docs/cson_dark.svg">
-    <img src="https://raw.githubusercontent.com/lhpt2/cson_edit/main/docs/cson_light.svg" alt="CSON — Cursive Script Object Notation" width="520">
+    <source
+      media="(prefers-color-scheme: dark)"
+      srcset="https://raw.githubusercontent.com/lhpt2/cson_edit/refs/heads/main/docs/cson_dark.svg"
+    >
+    <source
+      media="(prefers-color-scheme: light)"
+      srcset="https://raw.githubusercontent.com/lhpt2/cson_edit/refs/heads/main/docs/cson_light.svg"
+    >
+    <img
+      src="https://raw.githubusercontent.com/lhpt2/cson_edit/refs/heads/main/docs/cson_light.svg"
+      width="520"
+      alt="cson_edit Cursive Script Object Notation Logo"
+    >
   </picture>
 </p>
 
