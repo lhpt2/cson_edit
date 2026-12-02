@@ -191,8 +191,8 @@ Two things to know before relying on it:
   hand (previous section) rather than merging.
 * **Duplicate keys**: a serialized struct never has any, and `parse`
   refuses a document that does — but one opened with `parse_lenient`,
-  or built up through `Value::insert`, can. The first entry with a given
-  key is the one merged into; later duplicates are left alone.
+  or built up through `Value::insert`, can. The last entry with a given
+  key is the one merged into; earlier duplicates are left alone.
 
 Full runnable version: `examples/07_merge_from_typed.rs`.
 

@@ -558,11 +558,12 @@ impl<'a> Value<'a> {
     /// node. `None` if `self` isn't [`Value::Object`], or has no entry
     /// with that key. Entries are searched in source order, so a
     /// duplicate key (CSON allows them; see [`Value::Object`]'s doc
-    /// comment) resolves to the first match.
+    /// comment) resolves to the *last* match, as in `serde_json` and
+    /// most JSON implementations.
     pub fn get(&self, key: &str) -> Option<&Node<'a>> {
         match self {
             Value::Object { entries, .. } => {
-                entries.iter().find(|e| e.key_str() == Some(key)).map(Entry::value)
+                entries.iter().rev().find(|e| e.key_str() == Some(key)).map(Entry::value)
             }
             _ => None,
         }
@@ -572,7 +573,7 @@ impl<'a> Value<'a> {
     pub fn get_mut(&mut self, key: &str) -> Option<&mut Node<'a>> {
         match self {
             Value::Object { entries, .. } => {
-                entries.iter_mut().find(|e| e.key_str() == Some(key)).map(Entry::value_mut)
+                entries.iter_mut().rev().find(|e| e.key_str() == Some(key)).map(Entry::value_mut)
             }
             _ => None,
         }
@@ -601,7 +602,7 @@ impl<'a> Value<'a> {
     }
 
     /// Removes and returns the entry for `key`, if `self` is
-    /// [`Value::Object`] and has one (the first match, if the key is
+    /// [`Value::Object`] and has one (the last match, if the key is
     /// duplicated).
     ///
     /// Implements the deletion rule from the crate's design notes: the
@@ -615,7 +616,7 @@ impl<'a> Value<'a> {
     pub fn remove(&mut self, key: &str) -> Option<Node<'a>> {
         match self {
             Value::Object { entries, trailing } => {
-                let idx = entries.iter().position(|e| e.key_str() == Some(key))?;
+                let idx = entries.iter().rposition(|e| e.key_str() == Some(key))?;
                 let mut removed = entries.remove(idx);
                 let key_prefix = core::mem::replace(&mut removed.key.prefix, Cow::Borrowed(""));
                 let value_prefix = core::mem::replace(&mut removed.value.prefix, Cow::Borrowed(""));
@@ -819,7 +820,7 @@ impl<'a> Document<'a> {
     ///
     /// Deserializing into a struct would also catch a duplicate, since
     /// `serde`'s derived implementations fail with `duplicate field`.
-    /// Deserializing into a *map* would not: it takes the first entry
+    /// Deserializing into a *map* would not: it takes the last entry
     /// for each key, agreeing with [`Value::get`] but telling you
     /// nothing, since `serde` gives a deserializer no way to warn.
     /// Asking here is how you find out.
@@ -1021,9 +1022,9 @@ impl<'a> Document<'a> {
     /// * **Duplicate keys**: a serialized `T` never has any, and
     ///   [`parse`] refuses a document that does -- but one opened with
     ///   [`parse_lenient`], or built through [`Value::insert`], can.
-    ///   The first entry with a given key is the one merged into; later
+    ///   The last entry with a given key is the one merged into; earlier
     ///   duplicates of that key are left untouched, matching
-    ///   [`Value::get`]/[`Value::remove`]'s first-match convention.
+    ///   [`Value::get`]/[`Value::remove`]'s last-match convention.
     pub fn merge_from<T>(&mut self, value: &T) -> ParseResult<()>
     where
         T: ?Sized + Serialize,

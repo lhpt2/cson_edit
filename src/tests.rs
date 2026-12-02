@@ -411,12 +411,12 @@ fn double_quoted_strings_handle_surrogate_pairs() {
 }
 
 #[test]
-fn object_get_finds_first_of_duplicate_keys() {
+fn object_get_finds_last_of_duplicate_keys() {
     // parse() refuses duplicates now, so this needs the lenient door.
     let (doc, _) = parse_lenient(r#"{a: 1, b: 2, a: 3}"#).unwrap();
     let root = doc.root().value();
     match root.get("a").unwrap().value() {
-        Value::Number(n) => assert_eq!(n.as_str(), "1"),
+        Value::Number(n) => assert_eq!(n.as_str(), "3"),
         _ => panic!("expected number"),
     }
     assert!(root.get("nope").is_none());
@@ -808,11 +808,10 @@ fn parse_lenient_accepts_a_conforming_document_with_an_empty_report() {
 }
 
 #[test]
-fn a_map_target_takes_the_first_duplicate_like_the_tree_does() {
-    // The tree and a map target used to disagree on the same document:
-    // get() gave the first, deserializing into a map gave the last. Only
-    // parse_lenient can produce such a document now, and it hands the
-    // duplicates back -- but the two paths should still agree.
+fn a_map_target_takes_the_last_duplicate_like_the_tree_does() {
+    // Last wins, as in serde_json and most JSON implementations. Only
+    // parse_lenient can produce such a document, and it hands the
+    // duplicates back -- and the tree and map paths must agree.
     let (doc, reported) = parse_lenient("host: \"a\"\nhost: \"b\"\n").unwrap();
     assert_eq!(reported, ["host"]);
 
@@ -820,13 +819,13 @@ fn a_map_target_takes_the_first_duplicate_like_the_tree_does() {
     let as_map: alloc::collections::BTreeMap<alloc::string::String, alloc::string::String> =
         doc.deserialize().unwrap();
 
-    assert_eq!(from_tree, Some("a"));
-    assert_eq!(as_map.get("host").map(|s| s.as_str()), Some("a"), "map must agree with the tree");
+    assert_eq!(from_tree, Some("b"));
+    assert_eq!(as_map.get("host").map(|s| s.as_str()), Some("b"), "map must agree with the tree");
 }
 
 #[test]
 fn a_struct_target_still_refuses_a_duplicate() {
-    // Deliberately not first-wins: a struct names its fields, so a
+    // Deliberately not last-wins: a struct names its fields, so a
     // repeated one is a mistake worth an error rather than a silent pick.
     #[derive(Debug, serde::Deserialize)]
     struct H {

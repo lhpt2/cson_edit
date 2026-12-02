@@ -231,7 +231,7 @@ fs::write(path, doc.to_cson_string())?;
 Two caveats, both documented on `Document::merge_from` itself:
 `#[serde(skip)]`/`skip_serializing_if` fields are indistinguishable
 from deleted keys in the fresh tree, so merging removes them from the
-document; and where a document has duplicate keys, the first is the one
+document; and where a document has duplicate keys, the last is the one
 merged into. Where either matters, edit by hand (`Value::get_mut` +
 `Node::set_value`) instead — see "Editing: `get`/`insert`/`remove`" in
 `README.md` and `examples/03_edit_preserving_comments.rs`.

@@ -111,7 +111,7 @@ fn merge_object<'a>(old: &mut Value<'a>, new_entries: Vec<Entry<'static>>) {
 
         let existing = match old {
             Value::Object { entries, .. } => {
-                entries.iter_mut().find(|e| e.key_str() == Some(&*key))
+                entries.iter_mut().rev().find(|e| e.key_str() == Some(&*key))
             }
             _ => None,
         };

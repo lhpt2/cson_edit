@@ -301,7 +301,7 @@ impl<'a, 'de> serde::Deserializer<'de> for &'de Node<'a> {
         V: Visitor<'de>,
     {
         match &self.value {
-            Value::Object { entries, .. } => visit_object_first_wins(entries, visitor),
+            Value::Object { entries, .. } => visit_object_last_wins(entries, visitor),
             _ => Err(self.invalid_type(&visitor)),
         }
     }
@@ -365,7 +365,7 @@ where
 /// so `serde`'s derived code still raises `duplicate field` -- a struct
 /// names its fields, so a repeated one is unambiguously a mistake and
 /// deserves the error. A map is a bag of whatever the document holds,
-/// and taking the first keeps it agreeing with `Value::get` and the rest
+/// and taking the last keeps it agreeing with `Value::get` and the rest
 /// of the tree API instead of contradicting them.
 ///
 /// Only documents from `parse_lenient` can reach here with a duplicate
@@ -373,23 +373,23 @@ where
 /// handed the caller the list, which is the only notice serde's
 /// interface leaves room for: a `MapAccess` can yield a value or fail,
 /// never warn.
-fn visit_object_first_wins<'de, V>(
+fn visit_object_last_wins<'de, V>(
     entries: &'de [Entry<'de>],
     visitor: V,
 ) -> Result<V::Value, ParseError>
 where
     V: Visitor<'de>,
 {
-    let mut first: Vec<&'de Entry<'de>> = Vec::with_capacity(entries.len());
-    for entry in entries {
+    let mut kept: Vec<&'de Entry<'de>> = Vec::with_capacity(entries.len());
+    for (i, entry) in entries.iter().enumerate() {
         let key = entry.key_str();
         // A non-string key cannot be compared, and cannot occur in a
         // parsed document; keep it rather than silently dropping it.
-        if key.is_none() || !first.iter().any(|kept| kept.key_str() == key) {
-            first.push(entry);
+        if key.is_none() || !entries[i + 1..].iter().any(|later| later.key_str() == key) {
+            kept.push(entry);
         }
     }
-    visit_entries(first.len(), first.into_iter(), visitor)
+    visit_entries(kept.len(), kept.into_iter(), visitor)
 }
 
 fn visit_entries<'de, I, V>(len: usize, iter: I, visitor: V) -> Result<V::Value, ParseError>

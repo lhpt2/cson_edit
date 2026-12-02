@@ -70,7 +70,8 @@ Notation](https://github.com/lifthrasiir/cson), a strict superset of JSON
   same question of a document already in hand -- one parsed leniently,
   or a tree built up through `Value::insert`, which appends without
   checking. Where a duplicate does exist, every path that produces a
-  value takes the **first** entry for that key -- tree lookups,
+  value takes the **last** entry for that key, as `serde_json` and most JSON
+  implementations do -- tree lookups,
   `merge_from`, and deserializing into a map alike -- while
   deserializing into a struct fails with `duplicate field`.
 - Eight runnable examples, a task-oriented guide in `docs/USAGE.md`, and

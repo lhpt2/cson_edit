@@ -63,8 +63,9 @@ built up mid-edit is allowed to be temporarily invalid;
 whether it still is.
 
 For such a document, one rule covers every path that produces a value:
-**the first entry for a key wins.** `Value::get`, `get_mut` and `remove`
-act on it, `Document::merge_from` merges into it and leaves later
+**the last entry for a key wins** (as in `serde_json` and most JSON
+implementations). `Value::get`, `get_mut` and `remove`
+act on it, `Document::merge_from` merges into it and leaves earlier
 duplicates untouched, and deserializing into a *map* takes it too.
 Writing the document back out still reproduces both entries, comment
 included -- nothing is dropped from the tree itself.
