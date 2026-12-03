@@ -172,7 +172,10 @@ pub enum Value<'a> {
         /// The tree can hold duplicate keys as separate entries, though
         /// CSON cannot: [`parse`] refuses such a document, while
         /// [`parse_lenient`] and [`Value::insert`] allow one.
-        /// [`Document::validate`] checks.
+        /// [`Document::validate`] checks. Where a key is repeated, every
+        /// lookup ([`Value::get`], [`Value::get_mut`], [`Value::remove`],
+        /// [`Document::merge_from`], deserializing into a map) takes the
+        /// *last* entry, as `serde_json` does.
         entries: Vec<Entry<'a>>,
         /// Trivia before the closing `}`.
         trailing: Cow<'a, str>,

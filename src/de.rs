@@ -380,7 +380,7 @@ where
     visit_entries(entries.len(), entries.iter(), visitor)
 }
 
-/// Like [`visit_object`], but hands the visitor only the *first* entry
+/// Like [`visit_object`], but hands the visitor only the *last* entry
 /// for each key.
 ///
 /// Used for map targets only. A struct target keeps seeing every entry,

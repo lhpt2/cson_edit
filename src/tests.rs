@@ -941,3 +941,41 @@ fn a_key_starting_with_a_bom_is_quoted_so_it_survives_a_rewrite() {
     assert_eq!(again.to_cson_string(), first);
     assert!(again.root().value().get("\u{FEFF}a").is_some());
 }
+
+#[test]
+fn every_path_agrees_that_the_last_duplicate_wins() {
+    use serde::Serialize;
+    let src = "host: \"a\"\nport: 1\nhost: \"b\"\n";
+
+    // get / get_mut
+    let (mut doc, _) = parse_lenient(src).unwrap();
+    assert_eq!(
+        doc.root().value().get("host").unwrap().value().as_str(),
+        Some("b")
+    );
+    doc.root_mut()
+        .value_mut()
+        .get_mut("host")
+        .unwrap()
+        .set_value(Value::Bool(true));
+    assert_eq!(doc.to_cson_string(), "host: \"a\"\nport: 1\nhost: true\n");
+
+    // remove takes the last one and leaves the first
+    let (mut doc, _) = parse_lenient(src).unwrap();
+    let removed = doc.root_mut().value_mut().remove("host").unwrap();
+    assert_eq!(removed.value().as_str(), Some("b"));
+    assert_eq!(
+        doc.root().value().get("host").unwrap().value().as_str(),
+        Some("a")
+    );
+
+    // merge_from merges into the last and leaves the earlier one alone
+    #[derive(Serialize)]
+    struct C {
+        host: &'static str,
+        port: u16,
+    }
+    let (mut doc, _) = parse_lenient(src).unwrap();
+    doc.merge_from(&C { host: "c", port: 1 }).unwrap();
+    assert_eq!(doc.to_cson_string(), "host: \"a\"\nport: 1\nhost: \"c\"\n");
+}

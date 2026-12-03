@@ -487,7 +487,7 @@ assert_eq!(doc.root().value().as_object().map(|o| o.len()), Some(3));
 be temporarily invalid. `doc.validate()` and `doc.duplicate_keys()` ask
 whether it still is.
 
-For such a document, every path that yields a value takes the **first**
+For such a document, every path that yields a value takes the **last**
 entry for a key: `get`, `get_mut`, `remove`, `merge_from`, and
 deserializing into a map. Deserializing into a *struct* is the
 exception and fails with `duplicate field` — a struct names its fields,
